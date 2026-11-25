@@ -152,6 +152,7 @@ export default function MobileHome({ featured = [], count = 0, tickerData = [] }
       {/* CHIPS */}
       <div className="flex flex-wrap gap-2.5 px-4 mt-[18px] justify-center">
         {t.chips.map((c) => <Link key={c} href={`/propiedades?q=${encodeURIComponent(c)}`} className="text-[13.5px] font-bold px-4 py-[9px] border-[1.5px] border-ink/25 rounded-pill bg-card">{c}</Link>)}
+        <Link href="/mapa?tipo=preventa" className="text-[13.5px] font-bold px-4 py-[9px] border-[1.5px] border-ink rounded-pill bg-card">{tr(lang, 'Pre-venta', 'Pre-construction', 'Pré-venda')}</Link>
       </div>
 
 
