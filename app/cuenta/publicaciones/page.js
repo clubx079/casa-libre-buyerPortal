@@ -95,6 +95,32 @@ const LGIFT = {
   },
 };
 
+// A listing waiting for payment while THIS month still has free listings left (lib/heldListingFree.js):
+// "Publicar gratis" uses one of them — e.g. a listing held in November, published with a December free one.
+const HFREE = {
+  es: {
+    note: (n) => `Este mes te ${n === 1 ? 'queda 1 publicación gratis' : `quedan ${n} publicaciones gratis`}: usala para esta, sin pagar.`,
+    btn: 'Publicar gratis', busy: 'Publicando…',
+    done: 'Tu publicación se está publicando gratis: revisamos las fotos y queda visible en un momento.',
+    no_free: 'Ya usaste las publicaciones gratis de este mes. Podés pagarla para publicarla.',
+    error: 'No pudimos publicarla. Probá de nuevo en un rato.',
+  },
+  en: {
+    note: (n) => `You have ${n} free listing${n === 1 ? '' : 's'} left this month: use one for this listing, no payment.`,
+    btn: 'Publish for free', busy: 'Publishing…',
+    done: "Your listing is being published for free: we're checking the photos and it goes live in a moment.",
+    no_free: "You've used this month's free listings. You can pay to publish it.",
+    error: "We couldn't publish it. Please try again later.",
+  },
+  pt: {
+    note: (n) => `Neste mês você ainda tem ${n === 1 ? '1 anúncio grátis' : `${n} anúncios grátis`}: use para este, sem pagar.`,
+    btn: 'Publicar grátis', busy: 'Publicando…',
+    done: 'Seu anúncio está sendo publicado grátis: estamos verificando as fotos e ele ficará ativo em instantes.',
+    no_free: 'Você já usou os anúncios grátis deste mês. Pode pagar para publicá‑lo.',
+    error: 'Não conseguimos publicar. Por favor, tente novamente mais tarde.',
+  },
+};
+
 const daysLeft = (iso) => { try { return Math.max(1, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000)); } catch { return 0; } };
 
 const D = {
@@ -224,11 +250,16 @@ export default function MyListingsPage() {
   const [lpay, setLpay] = useState(null);         // { id, kind: 'publish' | 'extend' } — the paid-listing pop-up
   const [lgift, setLgift] = useState(null);       // { state, id } — the "on us" gift result
   const [claimingId, setClaimingId] = useState(null);
+  const [quota, setQuota] = useState(undefined);   // this month's free listings (/api/listing-quota); null = unknown
+  const [freeingId, setFreeingId] = useState(null);
+  const [hfree, setHfree] = useState(null);        // { state, id } — the "use this month's free listing" result
   const [trash, setTrash] = useState(null);        // "Eliminadas": deleted listings, recoverable (lib/listingTrash.js)
   const [recoveringId, setRecoveringId] = useState(null);
   const [recovered, setRecovered] = useState(null); // { id, ended } just brought back → banner
 
+  const loadQuota = () => fetch('/api/listing-quota', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => setQuota(j || null)).catch(() => setQuota(null));
   const load = () => {
+    loadQuota();
     fetch('/api/account/listings').then((r) => r.json()).then((j) => { setListings(j.listings || []); setTrash(j.deleted || []); }).catch(() => { setListings([]); setTrash([]); });
     fetch('/api/drafts').then((r) => r.json()).then((j) => setDrafts(j.drafts || [])).catch(() => setDrafts([]));
   };
@@ -312,7 +343,7 @@ export default function MyListingsPage() {
   // /cuenta/publicaciones?pay=<id>&plan=<verified|home> → jump straight to the
   // Stripe payment for that listing + plan as soon as the listings load.
   useEffect(() => {
-    if (autoPay || !listings) return;
+    if (autoPay || !listings || quota === undefined) return;   // wait for the quota: a free listing left → no payment pop-up
     let id, pl;
     try { const sp = new URLSearchParams(window.location.search); id = sp.get('pay'); pl = sp.get('plan'); } catch {}
     if (id && (pl === 'verified' || pl === 'home')) { setAutoPay(true); payFor(id, pl); }
@@ -320,9 +351,14 @@ export default function MyListingsPage() {
     let ext = null, pub = null;
     try { const sp = new URLSearchParams(window.location.search); ext = sp.get('extend'); pub = sp.get('pay_listing'); } catch {}
     if (ext && listings.some((l) => l.id === ext)) { setAutoPay(true); setLpay({ id: ext, kind: 'extend' }); }
-    else if (pub && listings.some((l) => l.id === pub)) { setAutoPay(true); setLpay({ id: pub, kind: 'publish' }); }
+    else if (pub && listings.some((l) => l.id === pub)) {
+      setAutoPay(true);
+      // this month still has a free listing → the card's "Publicar gratis", not the payment
+      if (quota?.enabled && quota.freeLeft > 0) { try { document.getElementById(`listing-${pub}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} track('held_free_offer_seen', { property_id: pub, via: 'pay_link' }); }
+      else setLpay({ id: pub, kind: 'publish' });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listings, autoPay]);
+  }, [listings, autoPay, quota]);
 
   useEffect(() => {
     let state = null, id = null;
@@ -354,6 +390,18 @@ export default function MyListingsPage() {
       track(j.ok ? 'listing_gift_claimed' : 'listing_gift_failed', { property_id: id, reason: j.ok ? undefined : state, via: 'my_listings' });
       polls.current = 0; load();
     } catch { setLgift({ state: 'error', id }); } finally { setClaimingId(null); }
+  };
+
+  const publishFree = async (id) => {
+    setFreeingId(id);
+    try {
+      const r = await fetch('/api/listing-free', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ propertyId: id }) });
+      const j = await r.json().catch(() => ({}));
+      const state = j.ok ? 'done' : j.reason === 'no_free' ? 'no_free' : 'error';
+      setHfree({ state, id });
+      track(j.ok ? 'held_free_published' : 'held_free_failed', { property_id: id, reason: j.ok ? undefined : j.reason || 'error' });
+      polls.current = 0; load();
+    } catch { setHfree({ state: 'error', id }); } finally { setFreeingId(null); }
   };
 
   const del = async () => {
@@ -410,6 +458,12 @@ export default function MyListingsPage() {
         );
       })()}
 
+      {hfree?.state === 'done' && (
+        <div data-testid="held-free-banner" className="mb-6 rounded-card border-[1.5px] border-ink bg-card shadow-hard-soft p-4 sm:p-5 flex items-start gap-3">
+          <p className="flex-1 text-[14px] leading-snug text-ink/70">{(HFREE[lang] || HFREE.es).done}</p>
+          <button onClick={() => setHfree(null)} aria-label="×" className="shrink-0 text-ink/40 hover:text-ink text-[20px] leading-none">×</button>
+        </div>
+      )}
       {lgift && (() => {
         const g = LGIFT[lang] || LGIFT.es;
         const ok = lgift.state === 'claimed';
@@ -535,6 +589,16 @@ export default function MyListingsPage() {
             ) : l.payState ? (
               <div className="flex flex-col gap-2.5" data-testid={`pay-card-${l.payState}`}>
                 <p className="text-[12.5px] leading-snug text-ink/70">{l.payState === 'payment_pending' ? x.pendingNote : x.endedNote((l.paid?.until || l.freeUntil) ? new Date(l.paid?.until || l.freeUntil).toLocaleDateString(localeFor(lang, 'es'), { day: 'numeric', month: 'long' }) : '')}</p>
+                {l.payState === 'payment_pending' && !l.paid?.gift?.open && quota?.enabled && quota.freeLeft > 0 && (() => {
+                  const h = HFREE[lang] || HFREE.es;
+                  return (
+                    <div id={`listing-${l.id}`} className="rounded-[12px] border-[1.5px] border-ink bg-card p-3 flex flex-col gap-2" data-testid="held-free-offer">
+                      <p className="text-[12.5px] leading-snug font-semibold">{h.note(quota.freeLeft)}</p>
+                      <button onClick={() => publishFree(l.id)} disabled={freeingId === l.id} className="py-2 rounded-pill bg-ink text-paper text-[13px] font-bold hover:bg-ink/90 disabled:opacity-60" data-testid="held-free-publish">{freeingId === l.id ? h.busy : h.btn}</button>
+                    </div>
+                  );
+                })()}
+                {hfree && hfree.id === l.id && hfree.state !== 'done' ? <p className="text-[12px] text-red-700">{(HFREE[lang] || HFREE.es)[hfree.state] || (HFREE[lang] || HFREE.es).error}</p> : null}
                 {l.payState === 'payment_pending' && l.paid?.gift?.open && (() => {
                   const g = LGIFT[lang] || LGIFT.es;
                   let d = '';
