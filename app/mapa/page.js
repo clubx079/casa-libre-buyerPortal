@@ -1,25 +1,31 @@
-// /mapa?tipo=preventa — pre-sale projects map (Developer Packages, Phase 1, SAMPLE DATA).
-// The main property map stays at /propiedades; this route only shows projects and
-// always keeps tipo=preventa in the URL.
-import { redirect } from 'next/navigation';
+// /mapa?tipo=preventa — pre-sale map: ONLY projects (one pin per project, logo pin for plans with
+// logoPin). The main property map stays at /propiedades; this route always keeps tipo=preventa.
+import { notFound, redirect } from 'next/navigation';
 import MarketingShell from '@/components/MarketingShell';
 import PresaleMap from '@/components/devpack/PresaleMap';
-import { SampleNote } from '@/components/devpack/ui';
+import { getLiveProjects, isVisible, getConfig } from '@/lib/devpack/data';
 
-export const metadata = {
-  title: 'Mapa de pre-venta y proyectos nuevos',
-  description: 'Proyectos en preventa y en construcción en el mapa, con unidades disponibles, precios y fecha de entrega.',
-  robots: { index: false, follow: false },
-};
+export const dynamic = 'force-dynamic';
 
-export default function Page({ searchParams }) {
+export async function generateMetadata() {
+  const cfg = await getConfig();
+  return {
+    title: 'Mapa de pre-venta y proyectos nuevos',
+    description: 'Proyectos en preventa y en construcción en el mapa, con unidades disponibles, precios y fecha de entrega.',
+    alternates: { canonical: '/mapa?tipo=preventa' },
+    robots: cfg.mode === 'on' ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
+
+export default async function Page({ searchParams }) {
   const tipo = searchParams?.tipo;
   const ciudad = typeof searchParams?.ciudad === 'string' ? searchParams.ciudad : '';
   if (tipo !== 'preventa') redirect(`/mapa?tipo=preventa${ciudad ? `&ciudad=${encodeURIComponent(ciudad)}` : ''}`);
+  if (!(await isVisible())) notFound();
+  const projects = await getLiveProjects();
   return (
     <MarketingShell>
-      <SampleNote />
-      <PresaleMap initialCity={ciudad} />
+      <PresaleMap initialCity={ciudad} projects={projects} />
     </MarketingShell>
   );
 }

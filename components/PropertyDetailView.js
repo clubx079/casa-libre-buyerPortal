@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr, localeFor } from '@/lib/i18n';
 import ZoningBadge from '@/components/ZoningBadge';
+import { UnitProjectBanner, NearbyProjects } from '@/components/devpack/ListingProjectBox';
 import { typeLabel } from '@/lib/propertyType';
 import { track } from '@/lib/analytics';
 import { fmtUsd, fmtPyg, normalizePy, clRef, isUnverified, contactSellerFor, contactShort, unverifiedNote } from '@/lib/ui';
@@ -87,7 +88,7 @@ const fmtDate = (v, lang) => {
   } catch { return null; }
 };
 
-export default function PropertyDetailView({ l, url }) {
+export default function PropertyDetailView({ l, url, devpack = null }) {
   const [lang, setLang] = useLang();
   const { openSell } = useSellFlow();
   const [box, setBox] = useState(-1); // lightbox image index; -1 closed
@@ -316,6 +317,7 @@ export default function PropertyDetailView({ l, url }) {
       <div className="grid gap-9 items-start px-5 md:px-9 pt-7 pb-28 max-w-[1180px] mx-auto [grid-template-columns:minmax(0,1fr)_360px] max-[920px]:grid-cols-1">
         {/* MAIN */}
         <main>
+          <UnitProjectBanner newProject={devpack?.newProject} lang={lang} />
           <div className="font-mono text-[11px] tracking-[.1em] uppercase text-ink/50">{modeLabel} · {t.ref} {listingRef}</div>
           <h1 className="text-[clamp(24px,3.4vw,34px)] font-bold tracking-head leading-[1.15] mt-1.5 mb-1">{title}</h1>
           <div className="flex items-center justify-between gap-3 mb-4">
@@ -354,6 +356,8 @@ export default function PropertyDetailView({ l, url }) {
           )}
 
           {l.zoning && <div className="mb-6 max-w-[62ch]"><ZoningBadge zoning={l.zoning} lang={lang} /></div>}
+
+          <NearbyProjects nearby={devpack?.nearby} lang={lang} />
 
           {paras.length > 0 && (
             <>

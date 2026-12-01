@@ -1,29 +1,20 @@
 'use client';
-// Developer Packages (Phase 1) — shared front-end bits for the public pre-sale
-// screens (/proyectos, /desarrolladores, /mapa?tipo=preventa). SAMPLE DATA only:
-// everything reads lib/devPackagesMock.js until the real tables exist.
-import { useEffect, useState } from 'react';
+// Developer Packages — shared front-end bits for the public pre-sale screens (/proyectos,
+// /desarrolladores, /mapa?tipo=preventa). Data comes from the server (lib/devpack/data.js:
+// approved projects of approved developers in this country, extras computed from their plan).
+import { useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import {
-  SAMPLE_NOTE, STAGES, developerOf, availableUnits, projectUrl, gsShort, deliveryLabel, waLink,
-} from '@/lib/devPackagesMock';
+import { STAGES, developerOf, availableUnits, projectPath as projectUrl, moneyShort, deliveryLabel, waHref } from '@/lib/devpack/view';
 
-
-// ── small, discreet banner: these are test screens
-export function SampleNote() {
-  const [lang] = useLang();
-  return (
-    <div className="bg-hatch2 border-b border-ink/10 px-5 md:px-11 py-2 text-[12px] text-ink/55 text-center">
-      {tr(lang, SAMPLE_NOTE, 'Sample data: test screen, not connected to the database yet.', 'Dados de exemplo: tela de teste, ainda sem conexão com o banco de dados.')}
-    </div>
-  );
-}
-
-// ── developer "logo": coloured initials circle
+// ── developer logo: the uploaded logo, else a coloured initials circle
 export function DevLogo({ developer, size = 44, className = '' }) {
   if (!developer) return null;
+  if (developer.logo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={developer.logo} alt={developer.brand} width={size} height={size} className={`inline-block flex-none rounded-full object-contain bg-paper border border-ink/10 ${className}`} style={{ width: size, height: size }} />;
+  }
   return (
     <span
       aria-hidden="true"
@@ -63,30 +54,22 @@ export function FoundingMark({ className = '' }) {
   );
 }
 
-// Delivery label follows the language (mock helper is Spanish-only).
+// Delivery label follows the language.
 export function useDelivery() {
   const [lang] = useLang();
   return (ym) => {
+    if (!ym) return tr(lang, 'a confirmar', 'to be confirmed', 'a confirmar');
     if (lang === 'es') return deliveryLabel(ym);
     const [y, m] = ym.split('-').map(Number);
     return new Date(y, m - 1, 1).toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US', { month: 'long', year: 'numeric' });
   };
 }
 
-// WhatsApp link. waLink() picks a random number (round-robin stand-in), so it is
-// resolved after mount and re-picked on every click — no SSR/hydration mismatch.
-export function WaLink({ project, unit, className = '', children, ...rest }) {
-  const [href, setHref] = useState(undefined);
-  useEffect(() => { setHref(waLink(project, unit)); }, [project, unit]);
+// WhatsApp link: our counting redirect (/api/proyectos/<id>/wa) → wa.me with the ready message
+// and the next of the developer's sales numbers.
+export function WaLink({ project, unit, from = 'web', className = '', children, ...rest }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => { e.currentTarget.href = waLink(project, unit); }}
-      className={className}
-      {...rest}
-    >
+    <a href={waHref(project, unit, from)} target="_blank" rel="noopener noreferrer nofollow" className={className} {...rest}>
       {children}
     </a>
   );
@@ -113,7 +96,7 @@ export function ProjectCard({ project: p, big = false, showSponsored = false }) 
     >
       <div className={`relative w-full overflow-hidden bg-hatch1 ${big ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.photos[0]} alt={`${p.name}, ${p.zone}, ${p.city}`} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+        {p.photos[0] && <img src={p.photos[0]} alt={`${p.name}, ${p.zone}, ${p.city}`} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
           {showSponsored && p.sponsored ? <SponsoredTag /> : null}
           <StageChip stage={p.stage} />
@@ -127,7 +110,7 @@ export function ProjectCard({ project: p, big = false, showSponsored = false }) 
             <div className="text-[12.5px] text-ink/55 truncate">{d?.brand} · {p.zone}, {p.city}</div>
           </div>
         </div>
-        <div className={`${big ? 'mt-3 text-[17px]' : 'mt-2 text-[15px]'} font-bold`}>{gsShort(p.priceFrom)} – {gsShort(p.priceTo)}</div>
+        <div className={`${big ? 'mt-3 text-[17px]' : 'mt-2 text-[15px]'} font-bold`}>{moneyShort(p.priceFrom, p.currency)} – {moneyShort(p.priceTo, p.currency)}</div>
         <div className="mt-1 text-[12.5px] text-ink/60">
           {tr(lang, 'Entrega', 'Delivery', 'Entrega')} {delivery(p.delivery)} · {avail} {tr(lang, avail === 1 ? 'unidad disponible' : 'unidades disponibles', avail === 1 ? 'unit available' : 'units available', avail === 1 ? 'unidade disponível' : 'unidades disponíveis')}
         </div>
@@ -139,13 +122,19 @@ export function ProjectCard({ project: p, big = false, showSponsored = false }) 
 export const bedsLabel = (lang, b) => (b === 0 ? tr(lang, 'Monoambiente', 'Studio', 'Studio') : `${b} ${tr(lang, b === 1 ? 'dorm.' : 'dorms.', b === 1 ? 'bed' : 'beds', b === 1 ? 'quarto' : 'quartos')}`);
 
 // ── filters shared by the hub and the map
-export const PRICE_STEPS = [300e6, 500e6, 800e6, 1200e6, 2000e6];
+// Price steps in the units' own currency: 5 round values spread over the prices on offer.
+export function priceSteps(projects) {
+  const prices = projects.flatMap((p) => availableUnits(p).map((u) => u.price)).filter((x) => x > 0).sort((a, b) => a - b);
+  if (!prices.length) return [];
+  const round = (v) => { const m = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.ceil(v / m) * m; };
+  return [...new Set([0.2, 0.4, 0.6, 0.8, 1].map((q) => round(prices[Math.min(prices.length - 1, Math.floor(q * (prices.length - 1)))])))];
+}
 export const EMPTY_FILTERS = { city: '', maxPrice: '', beds: '', year: '', stage: '' };
 
 export function projectMatches(p, f) {
   if (f.city && p.citySlug !== f.city) return false;
   if (f.stage && p.stage !== f.stage) return false;
-  if (f.year && p.delivery.slice(0, 4) !== String(f.year)) return false;
+  if (f.year && String(p.delivery || '').slice(0, 4) !== String(f.year)) return false;
   if (f.maxPrice || f.beds !== '') {
     // a project matches when at least one available unit fits price + bedrooms
     const ok = availableUnits(p).some((u) => unitMatches(u, f));
@@ -175,7 +164,7 @@ export function FilterSelect({ label, value, onChange, children }) {
 }
 
 // The five filters; `only` limits which to show (e.g. hero shows city/price/beds).
-export function Filters({ f, setF, cities, years, only, hideCity = false }) {
+export function Filters({ f, setF, cities, years, only, hideCity = false, steps = [], currency = null }) {
   const [lang] = useLang();
   const show = (k) => (!only || only.includes(k)) && !(k === 'city' && hideCity);
   const set = (k) => (v) => setF({ ...f, [k]: v });
@@ -191,7 +180,7 @@ export function Filters({ f, setF, cities, years, only, hideCity = false }) {
       {show('maxPrice') && (
         <FilterSelect label={tr(lang, 'Precio hasta', 'Max price', 'Preço até')} value={f.maxPrice} onChange={set('maxPrice')}>
           <option value="">{tr(lang, 'Sin límite', 'No limit', 'Sem limite')}</option>
-          {PRICE_STEPS.map((n) => <option key={n} value={n}>{gsShort(n)}</option>)}
+          {steps.map((n) => <option key={n} value={n}>{moneyShort(n, currency)}</option>)}
         </FilterSelect>
       )}
       {show('beds') && (

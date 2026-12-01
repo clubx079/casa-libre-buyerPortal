@@ -1,45 +1,66 @@
 'use client';
-// /cuenta/desarrollador/proyectos/[id]/unidades: a project's units. Availability is editable inline,
-// "Agregar unidad" adds a row, and a CSV is parsed in the browser (lib/devCsv.js), previewed with row
-// errors and imported into local state. Nothing is saved (Phase 1 sample data).
-import { useState } from 'react';
+// /cuenta/desarrollador/proyectos/[id]/unidades: a project's units — each one is a normal listing.
+// Availability is editable inline (sold -> the listing leaves search and the map at once), "Agregar
+// unidad" adds one, and a spreadsheet (CSV) is parsed in the browser (lib/devCsv.js), previewed with
+// row errors and imported (POST /api/developer/projects/<id>/units). The plan's unit limit applies.
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import { ME, AVAILABILITY, planOf, unitsOf, gs } from '@/lib/devPackagesMock';
+import { AVAILABILITY, money } from '@/lib/devpack/view';
 import { parseUnitsCsv, csvTemplateHref, CSV_COLUMNS } from '@/lib/devCsv';
-import { card, btnPrimary, btnGhost, input, eyebrow, PageHead } from '@/components/developer/DevUi';
-import { findMyProject } from '@/components/developer/ProjectForm';
+import { card, btnPrimary, btnGhost, eyebrow, PageHead, ReviewPill, useDeveloper, api, ERR } from '@/components/developer/DevUi';
 
-const EMPTY = { type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', availability: 'available' };
+const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', availability: 'available' };
+const toView = (r) => ({ id: r.id, label: r.unit_label, type: r.property_type, beds: r.bedrooms, baths: Number(r.bathrooms), m2: Number(r.covered_area), price: Number(r.price), currency: r.currency, availability: r.unit_availability, listed: r.admin_status === 'active' });
 const cell = 'px-3 py-2.5 whitespace-nowrap';
 const small = 'w-full rounded-[10px] border border-ink/20 bg-card px-2 py-1.5 text-[13px] outline-none focus:border-ink';
 
 export default function UnitsPage() {
   const [lang] = useLang();
   const { id } = useParams();
-  const project = findMyProject(id);
-  const plan = planOf(ME.subscription.plan);
-  const [units, setUnits] = useState(() => (project ? unitsOf(project).map((u) => ({ ...u })) : []));
+  const { data } = useDeveloper();
+  const plan = data?.plan || null;
+  const [project, setProject] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [units, setUnits] = useState([]);
+  const [err, setErr] = useState('');
+  const load = async () => { const r = await api(`/api/developer/projects/${id}`); setProject(r.ok ? r.project : null); setUnits(r.ok ? r.units.map(toView) : []); setLoaded(true); };
+  useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState(null);
   const [csv, setCsv] = useState(null); // { name, error, rows }
   const [flash, setFlash] = useState('');
 
+  if (!loaded) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
   if (!project) {
     return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{tr(lang, 'No encontramos ese proyecto en tu cuenta.', "We couldn't find that project in your account.", 'Não encontramos esse projeto na sua conta.')} <Link href="/cuenta/desarrollador/proyectos" className="underline font-semibold">{tr(lang, 'Volver', 'Back', 'Voltar')}</Link></div>;
   }
 
-  const room = plan.maxUnits - units.length;
+  const maxUnits = plan?.maxUnits ?? 0;
+  const room = maxUnits - units.length;
   const avLabel = (k) => AVAILABILITY[k][lang] || AVAILABILITY[k].es;
-  let seq = 0;
-  const newId = () => `new-${Date.now()}-${++seq}`;
-
-  const saveNew = () => {
-    const u = { type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(adding.m2), price: Number(String(adding.price).replace(/\D/g, '')), availability: adding.availability };
-    if (!u.type || !(u.m2 > 0) || !(u.price > 0) || room <= 0) return;
-    setUnits([...units, { ...u, id: newId(), listingId: tr(lang, 'nueva', 'new', 'nova') }]);
-    setAdding(null); setFlash(tr(lang, 'Unidad agregada.', 'Unit added.', 'Unidade adicionada.'));
+  const post = async (list) => {
+    setErr('');
+    const r = await api(`/api/developer/projects/${project.id}/units`, { method: 'POST', body: { units: list } });
+    if (!r.ok) { setErr(r.error === 'invalid_units' ? ERR(lang, 'invalid', { fields: (r.rows || []).flatMap((x) => x.errors) }) : ERR(lang, r.error, r)); return false; }
+    await load(); return r.created.length;
+  };
+  const saveNew = async () => {
+    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(adding.m2), price: Number(String(adding.price).replace(/\D/g, '')), availability: adding.availability };
+    if (!u.type || !(u.m2 > 0) || !(u.price > 0) || room <= 0) { setErr(ERR(lang, 'invalid', { fields: ['m2', 'precio'] })); return; }
+    if (await post([u])) { setAdding(null); setFlash(tr(lang, 'Unidad agregada.', 'Unit added.', 'Unidade adicionada.')); }
+  };
+  const setAvailability = async (u, availability) => {
+    const r = await api(`/api/developer/units/${u.id}`, { method: 'PATCH', body: { availability } });
+    if (!r.ok) { setErr(ERR(lang, r.error, r)); return; }
+    setUnits(units.map((x) => (x.id === u.id ? { ...x, availability, listed: r.listed } : x)));
+    setFlash(availability === 'sold' ? tr(lang, 'Marcada como vendida: ya no aparece en el buscador ni en el mapa.', 'Marked sold: it no longer shows in search or on the map.', 'Marcada como vendida: não aparece mais na busca nem no mapa.') : tr(lang, 'Guardado.', 'Saved.', 'Salvo.'));
+  };
+  const removeUnit = async (u) => {
+    if (!window.confirm(tr(lang, '¿Borrar esta unidad?', 'Delete this unit?', 'Excluir esta unidade?'))) return;
+    const r = await api(`/api/developer/units/${u.id}`, { method: 'DELETE' });
+    if (r.ok) setUnits(units.filter((x) => x.id !== u.id)); else setErr(ERR(lang, r.error, r));
   };
 
   const readCsv = (e) => {
@@ -49,48 +70,50 @@ export default function UnitsPage() {
   };
   const goodRows = csv?.rows?.filter((r) => !r.errors.length) || [];
   const importN = Math.min(goodRows.length, Math.max(0, room));
-  const doImport = () => {
-    setUnits([...units, ...goodRows.slice(0, importN).map((r) => ({ ...r.unit, id: newId(), listingId: tr(lang, 'nueva', 'new', 'nova') }))]);
-    setFlash(tr(lang, `${importN} unidades importadas.`, `${importN} units imported.`, `${importN} unidades importadas.`)); setCsv(null);
+  const doImport = async () => {
+    const n = await post(goodRows.slice(0, importN).map((r) => r.unit));
+    if (n) { setFlash(tr(lang, `${n} unidades importadas.`, `${n} units imported.`, `${n} unidades importadas.`)); setCsv(null); }
   };
 
   return (
     <div>
       <PageHead title={tr(lang, `Unidades de ${project.name}`, `${project.name} units`, `Unidades de ${project.name}`)}
-        sub={tr(lang, `${units.length} de ${plan.maxUnits} unidades por proyecto en tu plan ${plan.name}`, `${units.length} of ${plan.maxUnits} units per project on your ${plan.name} plan`, `${units.length} de ${plan.maxUnits} unidades por projeto no seu plano ${plan.name}`)}
+        sub={<span className="inline-flex flex-wrap items-center gap-2"><ReviewPill lang={lang} status={project.status} />{tr(lang, `${units.length} de ${maxUnits} unidades por proyecto en tu plan ${plan?.name || ''}`, `${units.length} of ${maxUnits} units per project on your ${plan?.name || ''} plan`, `${units.length} de ${maxUnits} unidades por projeto no seu plano ${plan?.name || ''}`)}</span>}
         action={<Link href="/cuenta/desarrollador/proyectos" className={btnGhost}>{tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')}</Link>} />
 
       {flash && <div className="mb-4 rounded-input bg-[#e3efe6] text-[#24533a] px-3.5 py-2 text-[13px]">{flash}</div>}
+      {err && <div className="mb-4 rounded-input bg-[#f5dfdc] text-[#8a2c22] px-3.5 py-2 text-[13px]">{err}</div>}
 
       {/* Units table: scrolls inside its own box on small screens */}
       <div className={`${card} overflow-hidden mb-5`}>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] min-w-[640px]">
             <thead className="bg-bone text-left text-ink/55">
-              <tr>{[tr(lang, 'Tipo', 'Type', 'Tipo'), tr(lang, 'Dorm.', 'Beds', 'Quartos'), tr(lang, 'Baños', 'Baths', 'Banheiros'), 'm²', tr(lang, 'Precio', 'Price', 'Preço'), tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')].map((h) => <th key={h} className={`${cell} font-semibold`}>{h}</th>)}</tr>
+              <tr>{[tr(lang, 'Tipo', 'Type', 'Tipo'), tr(lang, 'Dorm.', 'Beds', 'Quartos'), tr(lang, 'Baños', 'Baths', 'Banheiros'), 'm²', tr(lang, 'Precio', 'Price', 'Preço'), tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade'), ''].map((h, i) => <th key={i} className={`${cell} font-semibold`}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {units.map((u) => (
                 <tr key={u.id} className="border-t border-ink/10">
-                  <td className={cell}><div className="font-semibold">{u.type}</div><div className="text-[11px] text-ink/45 font-mono">{u.listingId}</div></td>
+                  <td className={cell}><div className="font-semibold">{u.label ? `${u.label} · ` : ''}{u.type}</div><div className="text-[11px] text-ink/45">{u.listed ? <a href={`/propiedad/${u.id}`} target="_blank" rel="noopener noreferrer" className="underline">{tr(lang, 'ver aviso', 'view listing', 'ver anúncio')}</a> : tr(lang, 'no publicado', 'not listed', 'não publicado')}</div></td>
                   <td className={cell}>{u.beds === 0 ? tr(lang, 'Mono', 'Studio', 'Studio') : u.beds}</td>
                   <td className={cell}>{u.baths}</td>
                   <td className={cell}>{u.m2}</td>
-                  <td className={cell}>{gs(u.price)}</td>
+                  <td className={cell}>{money(u.price, u.currency)}</td>
                   <td className={cell}>
-                    <select value={u.availability} onChange={(e) => setUnits(units.map((x) => (x.id === u.id ? { ...x, availability: e.target.value } : x)))} className={`${small} w-[130px]`} aria-label={tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}>
+                    <select value={u.availability} onChange={(e) => setAvailability(u, e.target.value)} className={`${small} w-[130px]`} aria-label={tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}>
                       {Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}
                     </select>
                   </td>
+                  <td className={cell}><button onClick={() => removeUnit(u)} aria-label={tr(lang, 'Borrar', 'Delete', 'Excluir')} className="w-7 h-7 rounded-pill text-ink/40 hover:bg-ink/5">×</button></td>
                 </tr>
               ))}
               {adding && (
                 <tr className="border-t border-ink/10 bg-bone/60">
-                  <td className={cell}><input className={small} value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })} /></td>
+                  <td className={cell}><div className="flex gap-1"><input className={`${small} w-16`} value={adding.label} onChange={(e) => setAdding({ ...adding, label: e.target.value })} placeholder="A-101" /><input className={small} value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })} /></div></td>
                   <td className={cell}><input className={`${small} w-14`} inputMode="numeric" value={adding.beds} onChange={(e) => setAdding({ ...adding, beds: e.target.value })} /></td>
                   <td className={cell}><input className={`${small} w-14`} inputMode="numeric" value={adding.baths} onChange={(e) => setAdding({ ...adding, baths: e.target.value })} /></td>
                   <td className={cell}><input className={`${small} w-16`} inputMode="numeric" value={adding.m2} onChange={(e) => setAdding({ ...adding, m2: e.target.value })} placeholder="m²" /></td>
-                  <td className={cell}><input className={`${small} w-32`} inputMode="numeric" value={adding.price} onChange={(e) => setAdding({ ...adding, price: e.target.value })} placeholder="Gs." /></td>
+                  <td className={cell}><input className={`${small} w-32`} inputMode="numeric" value={adding.price} onChange={(e) => setAdding({ ...adding, price: e.target.value })} placeholder={project.currency || 'Gs.'} /></td>
                   <td className={cell}>
                     <div className="flex items-center gap-1.5">
                       <select className={`${small} w-[110px]`} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
@@ -105,7 +128,7 @@ export default function UnitsPage() {
         </div>
         <div className="px-4 py-3 border-t border-ink/10 flex flex-wrap items-center justify-between gap-2">
           <button disabled={!!adding || room <= 0} onClick={() => { setFlash(''); setAdding({ ...EMPTY }); }} className={btnGhost}>{tr(lang, '+ Agregar unidad', '+ Add unit', '+ Adicionar unidade')}</button>
-          {room <= 0 && <span className="text-[12px] text-[#8a2c22]">{tr(lang, `Llegaste al límite de ${plan.maxUnits} unidades de tu plan.`, `You reached your plan's ${plan.maxUnits}-unit limit.`, `Você atingiu o limite de ${plan.maxUnits} unidades do seu plano.`)}</span>}
+          {room <= 0 && <span className="text-[12px] text-[#8a2c22]">{tr(lang, `Llegaste al límite de ${maxUnits} unidades de tu plan.`, `You reached your plan's ${maxUnits}-unit limit.`, `Você atingiu o limite de ${maxUnits} unidades do seu plano.`)}</span>}
         </div>
       </div>
 
@@ -141,7 +164,7 @@ export default function UnitsPage() {
                             <td className={`px-2.5 py-1.5 ${bad('dormitorios')}`}>{show(r.unit.beds)}</td>
                             <td className={`px-2.5 py-1.5 ${bad('baños')}`}>{show(r.unit.baths)}</td>
                             <td className={`px-2.5 py-1.5 ${bad('m2')}`}>{show(r.unit.m2)}</td>
-                            <td className={`px-2.5 py-1.5 whitespace-nowrap ${bad('precio')}`}>{r.unit.price > 0 ? gs(r.unit.price) : '?'}</td>
+                            <td className={`px-2.5 py-1.5 whitespace-nowrap ${bad('precio')}`}>{r.unit.price > 0 ? money(r.unit.price, project.currency) : '?'}</td>
                             <td className={`px-2.5 py-1.5 ${bad('disponibilidad')}`}>{avLabel(r.unit.availability)}</td>
                             <td className="px-2.5 py-1.5 text-[#8a2c22] whitespace-nowrap">{r.errors.length ? tr(lang, `Revisar: ${r.errors.join(', ')}`, `Check: ${r.errors.join(', ')}`, `Verificar: ${r.errors.join(', ')}`) : ''}</td>
                           </tr>

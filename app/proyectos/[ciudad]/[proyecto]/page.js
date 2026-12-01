@@ -1,52 +1,44 @@
-// /proyectos/[ciudad]/[proyecto] — project page (Developer Packages, Phase 1, SAMPLE DATA).
+// /proyectos/[ciudad]/[proyecto] — project page (a live project of an approved developer whose plan is on).
 import { notFound } from 'next/navigation';
 import MarketingShell from '@/components/MarketingShell';
 import ProjectDetail from '@/components/devpack/ProjectDetail';
-import { SampleNote } from '@/components/devpack/ui';
-import { projectBySlug, developerOf, availableUnits, projectUrl } from '@/lib/devPackagesMock';
+import { getLiveProject, getConfig } from '@/lib/devpack/data';
+import { availableUnits, projectPath } from '@/lib/devpack/view';
 import { SITE } from '@/lib/site';
+import { COUNTRY } from '@/lib/country';
 import { breadcrumbLd } from '@/lib/schema';
 
+export const dynamic = 'force-dynamic';
 // '<' inside JSON-LD becomes the 6 characters backslash-u003c: text can never close the <script> tag
 const LT_ESC = String.fromCharCode(92) + 'u003c';
+const ISO = { py: 'PY', bo: 'BO', uy: 'UY', ve: 'VE', sv: 'SV' };
 
-export function generateMetadata({ params }) {
-  const p = projectBySlug(params.ciudad, params.proyecto);
-  if (!p) return {};
+export async function generateMetadata({ params }) {
+  const p = await getLiveProject(params.ciudad, params.proyecto);
+  if (!p) return { title: 'Proyecto no encontrado', robots: { index: false } };
+  const cfg = await getConfig();
+  const desc = (p.description || `${p.name}, proyecto nuevo en ${p.zone}, ${p.city}.`).slice(0, 160);
   return {
     title: `${p.name} — proyecto nuevo en ${p.zone}, ${p.city}`,
-    description: p.description,
-    alternates: { canonical: projectUrl(p) },
-    openGraph: { images: [p.photos[0]] },
-    robots: { index: false, follow: false },
+    description: desc,
+    alternates: { canonical: projectPath(p) },
+    openGraph: { title: p.name, description: desc, url: `${SITE}${projectPath(p)}`, images: p.photos.slice(0, 1) },
+    robots: cfg.mode === 'on' ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
 
-export default function Page({ params }) {
-  const p = projectBySlug(params.ciudad, params.proyecto);
+export default async function Page({ params }) {
+  const p = await getLiveProject(params.ciudad, params.proyecto);
   if (!p) notFound();
-  const d = developerOf(p);
-  const url = `${SITE}${projectUrl(p)}`;
+  const d = p.developer;
+  const url = `${SITE}${projectPath(p)}`;
   const ld = [
     {
-      '@context': 'https://schema.org',
-      '@type': 'Residence',
-      name: p.name,
-      description: p.description,
-      url,
-      image: p.photos,
-      address: { '@type': 'PostalAddress', addressLocality: p.city, addressRegion: p.zone, addressCountry: 'PY' },
-      geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lng },
-      brand: d ? { '@type': 'Organization', name: d.brand, url: `${SITE}/desarrolladores/${d.slug}` } : undefined,
-      offers: {
-        '@type': 'AggregateOffer',
-        priceCurrency: 'PYG',
-        lowPrice: p.priceFrom,
-        highPrice: p.priceTo,
-        offerCount: availableUnits(p).length,
-        availability: 'https://schema.org/PreOrder',
-        url,
-      },
+      '@context': 'https://schema.org', '@type': 'Residence', name: p.name, description: p.description, url, image: p.photos,
+      address: { '@type': 'PostalAddress', addressLocality: p.city, addressRegion: p.zone, addressCountry: ISO[COUNTRY.code] || 'PY' },
+      ...(p.lat != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lng } } : {}),
+      brand: d ? { '@type': 'Organization', name: d.brand, url: `${SITE}/desarrolladores/${d.slug}`, ...(d.logo ? { logo: d.logo } : {}) } : undefined,
+      ...(p.priceFrom ? { offers: { '@type': 'AggregateOffer', priceCurrency: p.currency || COUNTRY.currencyCode, lowPrice: p.priceFrom, highPrice: p.priceTo || p.priceFrom, offerCount: availableUnits(p).length, availability: 'https://schema.org/PreOrder', url } } : {}),
     },
     breadcrumbLd([
       { name: 'Casa Libre', url: SITE },
@@ -58,7 +50,6 @@ export default function Page({ params }) {
   return (
     <MarketingShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, LT_ESC) }} />
-      <SampleNote />
       <ProjectDetail project={p} />
     </MarketingShell>
   );

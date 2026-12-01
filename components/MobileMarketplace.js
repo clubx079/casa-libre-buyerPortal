@@ -20,6 +20,7 @@ import { COUNTRY } from '@/lib/country';
 import { CATEGORIES } from '@/lib/zoning/categories';
 import ZoningMapToggle, { useZoningOverlay } from '@/components/ZoningMapToggle';
 import VerifiedTag from '@/components/VerifiedTag';
+import ListingTags from '@/components/devpack/ListingTags';
 import { StickyAppBadges } from '@/components/AppBadges';
 import AuthButton from '@/components/AuthButton';
 import { track } from '@/lib/analytics';
@@ -267,7 +268,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     try {
       const res = await gatedFetch('/api/listings/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(searchBody(next)) });
       const j = await res.json();
-      setRows((prev) => [...prev, ...(j.listings || [])]); setPage(next);
+      setRows((prev) => { const seen = new Set(prev.map((x) => x.id)); return [...prev, ...(j.listings || []).filter((x) => !seen.has(x.id))]; }); setPage(next);
     } catch { /* keep current */ }
   };
 
@@ -716,7 +717,8 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
                 {priceSub(l) && <div className="text-[13px] font-medium text-ink/50">{priceSub(l)}</div>}
                 <div className="text-[15px] font-bold mt-1.5 line-clamp-1">{title(l)}</div>
                 <div className="text-[13px] text-ink/55 mt-0.5 line-clamp-1">{meta(l)}</div>
-                {l.user_published && (l.seller_photo
+                <ListingTags l={l} lang={lang} />
+                {l.user_published && !l.newProject && (l.seller_photo
                   ? (
                     // The seller's approved profile photo inside the same chip (lib/sellerPhotos.js).
                     <span className="inline-flex items-center gap-1.5 mt-2.5 text-[12px] font-medium text-ink/60 border border-ink/20 rounded-pill pl-1 pr-3 py-1" data-testid="card-seller-photo">

@@ -1,73 +1,63 @@
 'use client';
-// /cuenta/desarrollador/proyectos: the signed-in developer's projects (sample data). When the plan's
-// maxProjects is reached, "Nuevo proyecto" opens an upgrade prompt instead of the form.
+// /cuenta/desarrollador/proyectos: the developer's projects. At the plan's maxProjects (Proyecto 1,
+// Destacado 3), "Nuevo proyecto" opens the upgrade offer instead of the form (the server refuses too).
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLang } from '@/lib/useLang';
 import { tr, pickLang } from '@/lib/i18n';
-import { ME, STAGES, planOf, unitsOf, availableUnits, deliveryLabel } from '@/lib/devPackagesMock';
-import { card, btnPrimary, btnGhost, ReviewPill, PageHead, Modal, myProjects } from '@/components/developer/DevUi';
-
-// Test-only placeholder so the "limit reached" prompt can be seen (ME has 2 of 3 projects).
-const FILLER = { id: 'demo-filler', name: 'Proyecto de prueba', city: 'Asunción', zone: 'Las Mercedes', stage: 'presale', delivery: '2029-03', photos: [], whatsapp: [] };
+import { STAGES, deliveryLabel } from '@/lib/devpack/view';
+import { STAGE_DB_TO_UI, checkProjectLimit } from '@/lib/devpack/core';
+import { card, btnPrimary, btnGhost, ReviewPill, PageHead, Modal, useDeveloper, ERR } from '@/components/developer/DevUi';
+import { UpgradeOffer } from '@/components/developer/ProjectForm';
 
 export default function ProjectsPage() {
   const [lang] = useLang();
   const router = useRouter();
-  const plan = planOf(ME.subscription.plan);
-  const [atLimit, setAtLimit] = useState(false);
-  const [upgrade, setUpgrade] = useState(false);
-  const projects = atLimit ? [...myProjects(), ...Array.from({ length: Math.max(0, plan.maxProjects - myProjects().length) }, () => FILLER)] : myProjects();
-  const full = projects.length >= plan.maxProjects;
-  const next = () => (full ? setUpgrade(true) : router.push('/cuenta/desarrollador/proyectos/nuevo'));
+  const { loading, data, error } = useDeveloper();
+  const [upgrade, setUpgrade] = useState(null);
+  if (loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (error || !data) return <div className={`${card} p-6 text-[14px] text-ink/65`}>{ERR(lang, error)}</div>;
+  if (data.developer?.status !== 'approved') return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{ERR(lang, 'not_approved')}</div>;
+  const { plan, projects } = data;
+  const counted = projects.filter((p) => p.status !== 'rejected');
+  const lim = checkProjectLimit(data.config, plan, counted.length);
+  const next = () => (!plan ? router.push('/cuenta/desarrollador/plan') : lim.ok ? router.push('/cuenta/desarrollador/proyectos/nuevo') : setUpgrade(lim));
 
   return (
     <div>
       <PageHead title={tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')}
-        sub={tr(lang, `${projects.length} de ${plan.maxProjects} proyectos de tu plan ${plan.name}`, `${projects.length} of ${plan.maxProjects} projects on your ${plan.name} plan`, `${projects.length} de ${plan.maxProjects} projetos do seu plano ${plan.name}`)}
-        action={<button onClick={next} className={btnPrimary}>{tr(lang, 'Nuevo proyecto', 'New project', 'Novo projeto')}</button>} />
-
-      <label className="mb-4 inline-flex items-center gap-2 text-[12px] text-ink/50 cursor-pointer">
-        <input type="checkbox" checked={atLimit} onChange={(e) => setAtLimit(e.target.checked)} className="accent-[#111]" />
-        {tr(lang, 'Vista de prueba: simular límite del plan alcanzado', 'Test view: simulate plan limit reached', 'Visualização de teste: simular limite do plano atingido')}
-      </label>
+        sub={plan ? tr(lang, `${counted.length} de ${plan.maxProjects} proyectos de tu plan ${plan.name}`, `${counted.length} of ${plan.maxProjects} projects on your ${plan.name} plan`, `${counted.length} de ${plan.maxProjects} projetos do seu plano ${plan.name}`) : tr(lang, 'Elegí un plan para cargar proyectos.', 'Choose a plan to add projects.', 'Escolha um plano para cadastrar projetos.')}
+        action={<button onClick={next} className={btnPrimary}>{plan ? tr(lang, 'Nuevo proyecto', 'New project', 'Novo projeto') : tr(lang, 'Elegir un plan', 'Choose a plan', 'Escolher um plano')}</button>} />
 
       <div className="grid gap-3">
-        {projects.map((p, i) => {
-          const total = p.id === FILLER.id ? 0 : unitsOf(p).length;
-          const avail = p.id === FILLER.id ? 0 : availableUnits(p).length;
+        {projects.length === 0 && <div className={`${card} p-5 text-[14px] text-ink/55`}>{tr(lang, 'Todavía no cargaste proyectos.', "You haven't added projects yet.", 'Você ainda não cadastrou projetos.')}</div>}
+        {projects.map((p) => {
+          const photo = [...(p.photos || []), ...(p.renders || [])].map((x) => (typeof x === 'string' ? x : x?.url)).find(Boolean);
+          const avail = p.units.filter((u) => u.unit_availability === 'available').length;
           return (
-            <div key={`${p.id}-${i}`} className={`${card} p-4 flex flex-col sm:flex-row sm:items-center gap-4`}>
+            <div key={p.id} className={`${card} p-4 flex flex-col sm:flex-row sm:items-center gap-4`}>
               <div className="flex items-center gap-4 min-w-0 flex-1">
-                {p.photos[0] ? <img src={p.photos[0]} alt="" className="w-20 h-14 rounded-[10px] object-cover bg-hatch1 shrink-0" /> : <span className="w-20 h-14 rounded-[10px] bg-hatch1 shrink-0" />}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {photo ? <img src={photo} alt="" className="w-20 h-14 rounded-[10px] object-cover bg-hatch1 shrink-0" /> : <span className="w-20 h-14 rounded-[10px] bg-hatch1 shrink-0" />}
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{p.name}</span><ReviewPill lang={lang} id={p.id} status={p.id === FILLER.id ? 'review' : undefined} /></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{p.name}</span><ReviewPill lang={lang} status={p.status} /></div>
                   <div className="text-[13px] text-ink/55 mt-0.5">{p.zone}, {p.city}</div>
-                  <div className="text-[12px] text-ink/55 mt-0.5">{pickLang(STAGES[p.stage], lang)} · {tr(lang, 'Entrega', 'Delivery', 'Entrega')} {deliveryLabel(p.delivery)} · {avail}/{total} {tr(lang, 'unidades disponibles', 'units available', 'unidades disponíveis')}</div>
+                  <div className="text-[12px] text-ink/55 mt-0.5">{pickLang(STAGES[STAGE_DB_TO_UI[p.stage]], lang)} · {tr(lang, 'Entrega', 'Delivery', 'Entrega')} {deliveryLabel(p.delivery_date ? String(p.delivery_date).slice(0, 7) : null)} · {avail}/{p.units.length} {tr(lang, 'unidades disponibles', 'units available', 'unidades disponíveis')}</div>
+                  {p.review_note && p.status === 'draft' && <div className="text-[12px] text-[#7a5413] mt-1">{tr(lang, 'Cambios pedidos:', 'Changes asked:', 'Alterações pedidas:')} {p.review_note}</div>}
                 </div>
               </div>
-              {p.id !== FILLER.id && (
-                <div className="flex gap-2 shrink-0">
-                  <Link href={`/cuenta/desarrollador/proyectos/${p.id}`} className={btnGhost}>{tr(lang, 'Editar', 'Edit', 'Editar')}</Link>
-                  <Link href={`/cuenta/desarrollador/proyectos/${p.id}/unidades`} className={btnGhost}>{tr(lang, 'Unidades', 'Units', 'Unidades')}</Link>
-                </div>
-              )}
+              <div className="flex gap-2 shrink-0">
+                <Link href={`/cuenta/desarrollador/proyectos/${p.id}`} className={btnGhost}>{tr(lang, 'Editar', 'Edit', 'Editar')}</Link>
+                <Link href={`/cuenta/desarrollador/proyectos/${p.id}/unidades`} className={btnGhost}>{tr(lang, 'Unidades', 'Units', 'Unidades')}</Link>
+              </div>
             </div>
           );
         })}
       </div>
 
-      <Modal open={upgrade} onClose={() => setUpgrade(false)}>
-        <h2 className="text-[20px] font-bold tracking-head">{tr(lang, 'Llegaste al límite de tu plan', 'You reached your plan limit', 'Você atingiu o limite do seu plano')}</h2>
-        <p className="mt-2 text-[14px] text-ink/65">{tr(lang,
-          `Tu plan ${plan.name} permite ${plan.maxProjects} proyectos. Pasá a Lanzamiento para publicar hasta 5 proyectos (disponible próximamente), o pausá uno de tus proyectos actuales.`,
-          `Your ${plan.name} plan allows ${plan.maxProjects} projects. Move to Lanzamiento to list up to 5 projects (coming soon), or pause one of your current projects.`,
-          `Seu plano ${plan.name} permite ${plan.maxProjects} projetos. Passe para o Lanzamiento para publicar até 5 projetos (em breve), ou pause um dos seus projetos atuais.`)}</p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Link href="/cuenta/desarrollador/plan" className={btnPrimary}>{tr(lang, 'Ver planes', 'See plans', 'Ver planos')}</Link>
-          <button onClick={() => setUpgrade(false)} className={btnGhost}>{tr(lang, 'Cerrar', 'Close', 'Fechar')}</button>
-        </div>
+      <Modal open={!!upgrade} onClose={() => setUpgrade(null)}>
+        <UpgradeOffer lang={lang} plan={plan} limit={upgrade} onClose={() => setUpgrade(null)} />
       </Modal>
     </div>
   );

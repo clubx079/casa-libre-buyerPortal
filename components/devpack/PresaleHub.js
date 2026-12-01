@@ -1,23 +1,26 @@
 'use client';
-// /proyectos and /proyectos/[ciudad] — the buyer-side pre-sale hub. Client-side
-// filtering over SAMPLE DATA (lib/devPackagesMock.js). With `citySlug` set, every
+// /proyectos and /proyectos/[ciudad] — the buyer-side pre-sale hub. Client-side filtering over
+// the live projects the server passes in (lib/devpack/data.js). With `citySlug` set, every
 // section is limited to that city and the city filter is hidden.
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import { PROJECTS, CITIES, availableUnits, projectUrl, gs } from '@/lib/devPackagesMock';
-import { ProjectCard, Filters, projectMatches, unitMatches, EMPTY_FILTERS, SponsoredTag, bedsLabel, useDelivery } from './ui';
+import { availableUnits, projectPath as projectUrl, money, citiesOf } from '@/lib/devpack/view';
+import { ProjectCard, Filters, projectMatches, unitMatches, EMPTY_FILTERS, SponsoredTag, bedsLabel, useDelivery, priceSteps } from './ui';
 
 const PAGE = 4;
 const UNITS_PAGE = 9;
 
-export default function PresaleHub({ citySlug = '' }) {
+export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
   const [lang] = useLang();
   const delivery = useDelivery();
+  const CITIES = useMemo(() => citiesOf(PROJECTS), [PROJECTS]);
   const city = CITIES.find((c) => c.slug === citySlug);
-  const base = useMemo(() => (citySlug ? PROJECTS.filter((p) => p.citySlug === citySlug) : PROJECTS), [citySlug]);
-  const years = useMemo(() => [...new Set(PROJECTS.map((p) => p.delivery.slice(0, 4)))].sort(), []);
+  const steps = useMemo(() => priceSteps(PROJECTS), [PROJECTS]);
+  const currency = PROJECTS[0]?.currency || null;
+  const base = useMemo(() => (citySlug ? PROJECTS.filter((p) => p.citySlug === citySlug) : PROJECTS), [citySlug, PROJECTS]);
+  const years = useMemo(() => [...new Set(PROJECTS.map((p) => String(p.delivery || '').slice(0, 4)).filter(Boolean))].sort(), [PROJECTS]);
 
   const [f, setF] = useState({ ...EMPTY_FILTERS, city: citySlug });
   const [page, setPage] = useState(0);
@@ -33,7 +36,7 @@ export default function PresaleHub({ citySlug = '' }) {
   const units = base
     .filter((p) => projectMatches(p, { ...f, maxPrice: '', beds: '' }))
     .flatMap((p) => availableUnits(p).filter((u) => unitMatches(u, f)).map((u) => ({ u, p })))
-    .sort((a, b) => (Number(b.p.sponsored) - Number(a.p.sponsored)) || (Number(b.u.id.slice(1)) - Number(a.u.id.slice(1))));
+    .sort((a, b) => (Number(b.p.sponsored) - Number(a.p.sponsored)) || ((a.u.price ?? 0) - (b.u.price ?? 0)));
 
   const h1 = city
     ? tr(lang, `Proyectos nuevos en ${city.name}`, `New developments in ${city.name}`, `Lançamentos em ${city.name}`)
@@ -69,7 +72,7 @@ export default function PresaleHub({ citySlug = '' }) {
           <div className={citySlug ? 'hidden' : 'col-span-2 md:col-span-1'}>
             <Filters f={f} setF={setFilters} cities={CITIES} years={years} only={['city']} hideCity={!!citySlug} />
           </div>
-          <Filters f={f} setF={setFilters} cities={CITIES} years={years} only={['maxPrice', 'beds']} />
+          <Filters f={f} setF={setFilters} cities={CITIES} years={years} only={['maxPrice', 'beds']} steps={steps} currency={currency} />
           <button type="submit" className={`col-span-2 md:col-span-1 h-[44px] px-6 bg-ink text-paper rounded-pill font-semibold text-[15px]`}>
             {tr(lang, 'Buscar', 'Search', 'Buscar')}
           </button>
@@ -104,14 +107,14 @@ export default function PresaleHub({ citySlug = '' }) {
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {units.slice(0, unitsShown).map(({ u, p }) => (
-                <Link key={u.id} href={projectUrl(p)} className="group block overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card transition-transform hover:-translate-y-0.5">
+                <Link key={u.id} href={`/propiedad/${u.id}`} className="group block overflow-hidden rounded-2xl border-[1.5px] border-ink bg-card transition-transform hover:-translate-y-0.5">
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-hatch1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.photos[Number(u.id.slice(1)) % p.photos.length]} alt={`${u.type} en ${p.name}`} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+                    <img src={p.photos[0] || ''} alt={`${u.type} en ${p.name}`} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
                     {p.sponsored && <SponsoredTag className="absolute top-3 left-3" />}
                   </div>
                   <div className="p-3.5">
-                    <div className="text-[16px] font-bold">{gs(u.price)}</div>
+                    <div className="text-[16px] font-bold">{money(u.price, u.currency)}</div>
                     <div className="mt-0.5 truncate text-[14px]">{u.type} · {p.name}</div>
                     <div className="mt-1 text-[12.5px] text-ink/55">
                       {bedsLabel(lang, u.beds)} · {u.m2} m² · {tr(lang, 'Entrega', 'Delivery', 'Entrega')} {delivery(p.delivery)}
@@ -137,7 +140,7 @@ export default function PresaleHub({ citySlug = '' }) {
           {city ? tr(lang, `Todos los proyectos en ${city.name}`, `All developments in ${city.name}`, `Todos os lançamentos em ${city.name}`) : tr(lang, 'Todos los proyectos', 'All developments', 'Todos os lançamentos')}
         </h2>
         <div className={`grid grid-cols-2 gap-3 mb-6 ${citySlug ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
-          <Filters f={f} setF={setFilters} cities={CITIES} years={years} hideCity={!!citySlug} />
+          <Filters f={f} setF={setFilters} cities={CITIES} years={years} hideCity={!!citySlug} steps={steps} currency={currency} />
         </div>
         {projects.length === 0 ? (
           <Empty lang={lang} onReset={() => setFilters({ ...EMPTY_FILTERS, city: citySlug })} />

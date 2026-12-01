@@ -8,6 +8,7 @@ import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { NO_PHOTO_OG_URL, NO_PHOTO_ALT } from '@/lib/noPhoto';
 import { imageUrls, imageVersion } from '@/lib/shareKit';
+import { listingExtras } from '@/lib/devpack/data';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,14 @@ export default async function PropiedadPage({ params }) {
     ],
   };
 
+  // Developer packages: a unit links to its project ("Nuevo Proyecto"); a resale listing shows
+  // "Proyectos nuevos cerca" (country switch + plan checked inside; never blocks the page).
+  const x = await listingExtras(l).catch(() => null);
+  const devpack = x && (x.newProject || x.nearby.length) ? {
+    newProject: x.newProject,
+    nearby: x.nearby.map((p) => ({ id: p.id, slug: p.slug, citySlug: p.citySlug, name: p.name, zone: p.zone, photos: p.photos.slice(0, 1), developer: { brand: p.developer?.brand }, km: p.km, priceFrom: p.priceFrom, currency: p.currency, delivery: p.delivery })),
+  } : null;
+
   // Analytics props for property_viewed.
   const trackProps = {
     property_id: l.id, slug: l.id, address: l.address || null, city: l.city || null,
@@ -75,7 +84,7 @@ export default async function PropiedadPage({ params }) {
       <PropertyViewTracker property={trackProps} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <PropertyDetailView l={l} url={url} />
+      <PropertyDetailView l={l} url={url} devpack={devpack} />
     </>
   );
 }

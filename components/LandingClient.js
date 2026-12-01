@@ -13,6 +13,7 @@ import { fmtUsd, fmtPyg, bathWord, isUnverified, contactSellerFor } from '@/lib/
 import { COUNTRY, COUNTRY_PT } from '@/lib/country';
 import PlaceAutocomplete, { submitSearch } from '@/components/PlaceAutocomplete';
 import { usePlaces, placeHref } from '@/lib/placesClient';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 
 const DICT = {
   es: {
@@ -94,6 +95,7 @@ export default function LandingClient({ featured = [], count = 0, tickerData = [
   const { openSell } = useSellFlow();
   const router = useRouter();
   const t = DICT[lang];
+  const presaleOn = useDevpackVisible();   // country switch (lib/devpack): off / hidden / on
   const [q, setQ] = useState('');
   // Typing only edits the box; the search runs on the button / Enter. The transition
   // keeps the button busy (spinner) until /propiedades has loaded.
@@ -173,7 +175,7 @@ export default function LandingClient({ featured = [], count = 0, tickerData = [
             {t.chips.map((c) => (
               <Link key={c} href={`/propiedades?q=${encodeURIComponent(c)}`} className="text-[13px] font-medium px-3.5 py-[7px] border border-ink/25 rounded-pill bg-card">{c}</Link>
             ))}
-            <Link href="/mapa?tipo=preventa" className="text-[13px] font-semibold px-3.5 py-[7px] border border-ink rounded-pill bg-card">{tr(lang, 'Pre-venta / Proyectos nuevos', 'Pre-construction / New developments', 'Pré-venda / Lançamentos')}</Link>
+            {presaleOn && <Link href="/mapa?tipo=preventa" className="text-[13px] font-semibold px-3.5 py-[7px] border border-ink rounded-pill bg-card">{tr(lang, 'Pre-venta / Proyectos nuevos', 'Pre-construction / New developments', 'Pré-venda / Lançamentos')}</Link>}
           </div>
         </div>
         <div className="flex flex-row md:flex-col items-center justify-center gap-2.5 md:gap-3.5 mt-1.5 md:mt-0">

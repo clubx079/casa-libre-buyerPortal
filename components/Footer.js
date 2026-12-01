@@ -4,6 +4,7 @@ import { useLang } from '@/lib/useLang';
 import { CITIES, COMPETITORS } from '@/lib/site';
 import { COUNTRY, COUNTRY_PT } from '@/lib/country';
 import { displayPhone, supportWhatsAppUrl, supportEmail } from '@/lib/support';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 
 // Site-wide footer. The dense internal linking here is the main signal Google
 // uses to choose sitelinks, so every marketing page links to every other.
@@ -40,8 +41,9 @@ const L = {
 export default function Footer() {
   const [lang] = useLang();
   const t = L[lang];
+  const presaleOn = useDevpackVisible();   // country switch (lib/devpack): off / hidden / on
   const sections = [
-    { title: t.platform, links: [[t.buy, '/comprar'], [t.rent, '/alquilar'], [t.all, '/propiedades'], [t.presale, '/proyectos'], [t.publish, '/publicar'], [t.getApp, '/descargar']] },
+    { title: t.platform, links: [[t.buy, '/comprar'], [t.rent, '/alquilar'], [t.all, '/propiedades'], ...(presaleOn ? [[t.presale, '/proyectos']] : []), [t.publish, '/publicar'], [t.getApp, '/descargar']] },
     { title: t.company, links: [[t.story, '/nuestra-historia'], [t.how, '/como-funciona'], [t.guides, '/guias'], [t.newsletter, '/newsletter'], [t.sell, '/vender'], [t.business, '/empresas'], [t.pmgmt, '/administracion-de-propiedades'], [t.contact, '/contacto'], [t.faq, '/preguntas-frecuentes']] },
     { title: t.cities, links: CITIES.slice(0, 8).map((c) => [c.name, `/propiedades-en/${c.slug}`]) },
     { title: t.compare, links: COMPETITORS.map((c) => [t.vs(c.name), `/comparar/${c.slug}`]) },

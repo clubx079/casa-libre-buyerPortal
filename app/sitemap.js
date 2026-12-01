@@ -4,6 +4,7 @@ import { guideSlugs } from '@/lib/guias';
 import { select } from '@/lib/db';
 import { indexableCombos, indexableBarrioCombos, MIN_LISTINGS } from '@/lib/matrix';
 import { enabledVariantPaths, pageStats, dbGuides } from '@/lib/seo';
+import { getCatalog } from '@/lib/devpack/data';
 
 // Rendered on request from live data: the Docker build has no database, so a prerendered
 // sitemap would ship without listings/matrix pages.
@@ -48,5 +49,17 @@ export default async function sitemap() {
     const builtIn = new Set(guideSlugs());
     for (const g of await dbGuides()) if (!builtIn.has(g.slug)) entries.push({ url: `${SITE}/guias/${g.slug}`, lastModified: g.updated_at ? new Date(g.updated_at) : now, changeFrequency: 'monthly', priority: 0.6 });
   } catch { /* SEO tables missing / blip — ship the rest */ }
+  // Developer packages (only when the country switch is fully ON — not while "hidden"):
+  // /proyectos, each city with live projects, each live project and its developer's profile.
+  try {
+    const { cfg, live } = await getCatalog();
+    if (cfg.mode === 'on' && live.length) {
+      entries.push({ url: `${SITE}/proyectos`, lastModified: now, changeFrequency: 'daily', priority: 0.8 });
+      entries.push({ url: `${SITE}/mapa?tipo=preventa`, lastModified: now, changeFrequency: 'daily', priority: 0.6 });
+      for (const c of new Set(live.map((p) => p.citySlug))) entries.push({ url: `${SITE}/proyectos/${c}`, lastModified: now, changeFrequency: 'daily', priority: 0.7 });
+      for (const p of live) entries.push({ url: `${SITE}/proyectos/${p.citySlug}/${p.slug}`, lastModified: p.publishedAt ? new Date(p.publishedAt) : now, changeFrequency: 'weekly', priority: 0.7 });
+      for (const slug of new Set(live.map((p) => p.developer?.slug).filter(Boolean))) entries.push({ url: `${SITE}/desarrolladores/${slug}`, lastModified: now, changeFrequency: 'weekly', priority: 0.5 });
+    }
+  } catch { /* developer tables missing — ship the rest */ }
   return entries;
 }

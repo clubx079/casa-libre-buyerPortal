@@ -5,6 +5,8 @@ import { placeById } from '@/lib/placeIndex';
 import { searchBounds } from '@/lib/areaGeom';
 import { roundArea } from '@/lib/mapArea';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
+import { decorateSearch } from '@/lib/devpack/data';
+import { getListingsByIds } from '@/lib/listings';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { zoningEnabled } from '@/lib/zoning/categories';
@@ -61,7 +63,15 @@ export default async function PropiedadesPage({ searchParams }) {
     getInitialPage(initialOp, initialQuery, initialType === 'all' ? undefined : initialType, initialPlace || undefined, initialArea || undefined), getActiveCountCached(),
   ]);
   // Sellers' approved profile photos, attached after the cache (lib/sellerPhotos.js).
-  const [dRes, mRes] = await Promise.all([withSellerPhotosPage(dCached), withSellerPhotosPage(mCached)]);
+  const [dPhotos, mPhotos] = await Promise.all([withSellerPhotosPage(dCached), withSellerPhotosPage(mCached)]);
+  // Developer packages: "Nuevo Proyecto" badges + the zone's "Patrocinado" top 3 (per visitor, after the cache).
+  let pickedPlace = null;
+  if (initialPlace) { try { pickedPlace = await placeById(initialPlace); } catch { /* none */ } }
+  const sp = { q: initialQuery, place: initialPlace, page: 1 };
+  const [dRes, mRes] = await Promise.all([
+    decorateSearch(dPhotos, { ...sp, op: initialOp }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => dPhotos),
+    decorateSearch(mPhotos, { ...sp, op: initialOp === 'alquiler' ? 'alquiler' : 'venta' }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => mPhotos),
+  ]);
   // SEO: a keyword H1 (sr-only, so the search-first UI is unchanged) + CollectionPage
   // /ItemList schema for the listings this page SSRs. Invisible to users; gives the
   // main marketplace page the structured data it was missing.

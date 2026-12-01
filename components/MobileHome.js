@@ -17,6 +17,7 @@ import VerifiedTag from '@/components/VerifiedTag';
 import AuthButton from '@/components/AuthButton';
 import PlaceAutocomplete, { submitSearch } from '@/components/PlaceAutocomplete';
 import { usePlaces, placeHref } from '@/lib/placesClient';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 
 const H = {
   es: {
@@ -77,6 +78,7 @@ export default function MobileHome({ featured = [], count = 0, tickerData = [] }
   const { openSell } = useSellFlow();
   const router = useRouter();
   const t = H[lang];
+  const presaleOn = useDevpackVisible();   // country switch (lib/devpack): off / hidden / on
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(null); // Buy/Rent/Sell — the tapped one stays black (one at a time)
   // Typing only edits the box; the search runs on the arrow / Enter. The transition
@@ -152,7 +154,7 @@ export default function MobileHome({ featured = [], count = 0, tickerData = [] }
       {/* CHIPS */}
       <div className="flex flex-wrap gap-2.5 px-4 mt-[18px] justify-center">
         {t.chips.map((c) => <Link key={c} href={`/propiedades?q=${encodeURIComponent(c)}`} className="text-[13.5px] font-bold px-4 py-[9px] border-[1.5px] border-ink/25 rounded-pill bg-card">{c}</Link>)}
-        <Link href="/mapa?tipo=preventa" className="text-[13.5px] font-bold px-4 py-[9px] border-[1.5px] border-ink rounded-pill bg-card">{tr(lang, 'Pre-venta', 'Pre-construction', 'Pré-venda')}</Link>
+        {presaleOn && <Link href="/mapa?tipo=preventa" className="text-[13.5px] font-bold px-4 py-[9px] border-[1.5px] border-ink rounded-pill bg-card">{tr(lang, 'Pre-venta', 'Pre-construction', 'Pré-venda')}</Link>}
       </div>
 
 

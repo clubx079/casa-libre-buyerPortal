@@ -8,6 +8,7 @@ import { tr, localeFor } from '@/lib/i18n';
 import ConfirmModal from '@/components/ConfirmModal';
 import { COUNTRY } from '@/lib/country';
 import AuthButton from '@/components/AuthButton';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 
 const NAV = {
   es: [['/cuenta', 'Panel', 'dash'], ['/cuenta/guardadas', 'Guardadas', 'heart'], ['/cuenta/publicaciones', 'Mis publicaciones', 'home'], ['/cuenta/desarrollador', 'Desarrollador', 'building'], ['/cuenta/referidos', 'Referidos', 'gift'], ['/cuenta/pagos', 'Pagos', 'card'], ['/cuenta/ajustes', 'Ajustes', 'gear']],
@@ -38,7 +39,8 @@ export default function AccountShell({ children }) {
   const [open, setOpen] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const path = usePathname();
-  const nav = NAV[lang];
+  const devOn = useDevpackVisible();   // the developer area follows the country switch
+  const nav = NAV[lang].filter(([href]) => devOn || href !== '/cuenta/desarrollador');
   const t = T[lang];
   const initials = (user?.full_name || user?.email || '?').trim().charAt(0).toUpperCase();
 

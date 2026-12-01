@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quote, scheduleRanges } from '../lib/devPricing.js';
 import { parseUnitsCsv, CSV_TEMPLATE } from '../lib/devCsv.js';
-import { PLANS, PREPAY, FOUNDING } from '../lib/devPackagesMock.js';
+import { DEFAULT_PLANS as PLANS, DEFAULT_PREPAY as PREPAY, DEFAULT_FOUNDING } from '../lib/devpack/core.js';
+
+const FOUNDING = { ...DEFAULT_FOUNDING, used: 3 };
 
 const plan = (c) => PLANS.find((p) => p.code === c);
 const term = (m) => PREPAY.find((p) => p.months === m);

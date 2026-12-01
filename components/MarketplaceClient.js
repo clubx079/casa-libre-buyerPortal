@@ -12,6 +12,7 @@ import { useLang } from '@/lib/useLang';
 import { tr, localeFor } from '@/lib/i18n';
 import AuthButton from '@/components/AuthButton';
 import VerifiedTag from '@/components/VerifiedTag';
+import ListingTags from '@/components/devpack/ListingTags';
 import { StickyAppBadges } from '@/components/AppBadges';
 import { useSellFlow } from '@/components/SellFlow';
 import { track } from '@/lib/analytics';
@@ -262,7 +263,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     try {
       const res = await gatedFetch('/api/listings/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(searchBody(next)) });
       const j = await res.json();
-      setRows((prev) => [...prev, ...(j.listings || [])]); setPage(next);
+      setRows((prev) => { const seen = new Set(prev.map((x) => x.id)); return [...prev, ...(j.listings || []).filter((x) => !seen.has(x.id))]; }); setPage(next);
     } catch { /* keep current */ }
   };
 
@@ -848,6 +849,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
                   {priceSub(l) && <div className="text-[12px] font-medium text-ink/50 whitespace-nowrap">{priceSub(l)}</div>}
                   <div className="text-[14px] font-medium mt-[3px] line-clamp-1">{title(l)}</div>
                   <div className="text-[12px] text-ink/55 mt-[3px] line-clamp-1">{meta(l)}</div>
+                  <ListingTags l={l} lang={lang} />
                   {l.seller_photo && (
                     <div className="flex items-center gap-1.5 mt-2" data-testid="card-seller-photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

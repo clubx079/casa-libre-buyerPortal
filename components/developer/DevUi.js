@@ -1,9 +1,48 @@
 'use client';
-// Shared bits for the developer area in Mi cuenta (Developer Packages, Phase 1, sample data only).
+// Shared bits for the developer area in Mi cuenta (Developer Packages): styles, the sub-nav, and
+// useDeveloper() — the signed-in developer's state from GET /api/developer.
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { tr, localeFor } from '@/lib/i18n';
-import { SAMPLE_NOTE, PROJECTS, ME } from '@/lib/devPackagesMock';
+
+// One fetch per page; reload() after an action.
+export function useDeveloper() {
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/developer', { cache: 'no-store', credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      setState({ loading: false, data: r.ok ? j : null, error: r.ok ? null : j.error || `http_${r.status}` });
+    } catch { setState({ loading: false, data: null, error: 'network' }); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  return { ...state, reload: load };
+}
+
+// fetch JSON helper for the area's actions → { ok, status, ...body }
+export async function api(path, { method = 'GET', body, form } = {}) {
+  try {
+    const r = await fetch(path, { method, credentials: 'same-origin', ...(form ? { body: form } : body !== undefined ? { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } } : {}) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, ...j };
+  } catch { return { ok: false, status: 0, error: 'network' }; }
+}
+
+export const ERR = (lang, code, x = {}) => ({
+  missing_fields: tr(lang, 'Faltan datos obligatorios.', 'Required details are missing.', 'Faltam dados obrigatórios.'),
+  not_approved: tr(lang, 'Tu cuenta de desarrollador todavía no está aprobada.', 'Your developer account is not approved yet.', 'Sua conta ainda não foi aprovada.'),
+  no_plan: tr(lang, 'Primero elegí un plan.', 'Choose a plan first.', 'Primeiro escolha um plano.'),
+  project_limit: tr(lang, `Llegaste al límite de ${x.limit} proyectos de tu plan.`, `You reached your plan's ${x.limit}-project limit.`, `Você atingiu o limite de ${x.limit} projetos do seu plano.`),
+  unit_limit: tr(lang, `Tu plan permite ${x.limit} unidades por proyecto (te quedan ${x.left}).`, `Your plan allows ${x.limit} units per project (${x.left} left).`, `Seu plano permite ${x.limit} unidades por projeto (restam ${x.left}).`),
+  invalid: tr(lang, `Revisá: ${(x.fields || []).join(', ')}.`, `Check: ${(x.fields || []).join(', ')}.`, `Verifique: ${(x.fields || []).join(', ')}.`),
+  incomplete: tr(lang, `Falta: ${(x.missing || []).join(', ')}.`, `Missing: ${(x.missing || []).join(', ')}.`, `Falta: ${(x.missing || []).join(', ')}.`),
+  bad_type: tr(lang, 'Ese tipo de archivo no se acepta.', 'That file type is not accepted.', 'Esse tipo de arquivo não é aceito.'),
+  too_big: tr(lang, 'El archivo es demasiado grande.', 'The file is too large.', 'O arquivo é grande demais.'),
+  min_term: tr(lang, 'Todavía no termina tu plazo mínimo.', 'Your minimum term has not ended yet.', 'Seu prazo mínimo ainda não terminou.'),
+  zone_required: tr(lang, 'Elegí la zona patrocinada.', 'Choose the sponsored zone.', 'Escolha a zona patrocinada.'),
+  network: tr(lang, 'Sin conexión. Probá de nuevo.', 'No connection. Try again.', 'Sem conexão. Tente de novo.'),
+}[code] || tr(lang, 'Algo salió mal. Probá de nuevo.', 'Something went wrong. Try again.', 'Algo deu errado. Tente de novo.'));
 
 export const card = 'bg-card border border-ink/15 rounded-card';
 export const btnPrimary = 'inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-pill bg-ink text-paper text-[14px] font-semibold shadow-hard-soft disabled:opacity-40 disabled:shadow-none';
@@ -12,21 +51,10 @@ export const input = 'w-full rounded-input border border-ink/20 bg-card px-3.5 p
 export const label = 'block text-[13px] font-semibold mb-1.5';
 export const eyebrow = 'font-mono text-[11px] uppercase tracking-label text-ink/45';
 
-// Sample approval state per project (no DB yet): everything is live except p4, which is in review.
-export const REVIEW = { p4: 'review' };
-export const myProjects = () => PROJECTS.filter((p) => p.developerId === ME.developer.id);
-
 export const fmtDate = (lang, iso, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => {
-  try { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d || 1).toLocaleDateString(localeFor(lang, 'es-PY'), opts); } catch { return iso; }
+  if (!iso) return '—';
+  try { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1).toLocaleDateString(localeFor(lang, 'es-PY'), opts); } catch { return iso; }
 };
-
-export function SampleNote({ lang }) {
-  return (
-    <div className="mb-5 rounded-input border border-dashed border-ink/25 bg-bone px-3.5 py-2 text-[12px] text-ink/60">
-      {tr(lang, SAMPLE_NOTE, 'Sample data: test screen, not connected to the database yet.', 'Dados de exemplo: tela de teste, ainda sem conexão com o banco de dados.')}
-    </div>
-  );
-}
 
 export function DevSubNav({ lang }) {
   const path = usePathname() || '';
@@ -53,9 +81,16 @@ export function Pill({ tone = 'neutral', children }) {
   return <span className={`inline-flex items-center px-2.5 py-0.5 rounded-pill text-[11px] font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
 
-export function ReviewPill({ lang, id, status }) {
-  const s = status || REVIEW[id] || 'published';
-  return s === 'review' ? <Pill tone="warn">{tr(lang, 'En revisión', 'In review', 'Em revisão')}</Pill> : <Pill tone="ok">{tr(lang, 'Publicado', 'Live', 'Publicado')}</Pill>;
+// A project's review state for the developer.
+export function ReviewPill({ lang, status }) {
+  const m = {
+    draft: ['neutral', tr(lang, 'Borrador', 'Draft', 'Rascunho')],
+    pending_review: ['warn', tr(lang, 'En revisión', 'In review', 'Em revisão')],
+    approved: ['ok', tr(lang, 'Publicado', 'Live', 'Publicado')],
+    rejected: ['bad', tr(lang, 'Rechazado', 'Rejected', 'Rejeitado')],
+    suspended: ['bad', tr(lang, 'Suspendido', 'Suspended', 'Suspenso')],
+  }[status] || ['neutral', status];
+  return <Pill tone={m[0]}>{m[1]}</Pill>;
 }
 
 export function PageHead({ title, sub, action }) {
