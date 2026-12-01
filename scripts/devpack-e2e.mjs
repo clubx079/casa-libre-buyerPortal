@@ -476,7 +476,115 @@ P.failed = async () => {
   ev('failed_payment_grace', { developerId: d0.id, subscriptionId: pastDue.id, failedInvoices: failedInv, pastDueSince: pastDue.past_due_since, cronDay1: cron1, projectLiveDuringGrace: liveInGrace, cronDay8: cron2, extras_off_at: after.extras_off_at, reminderEmails: reminders, projectLiveAfter: liveAfter, unitsListed: units.map((u) => u.admin_status) });
 };
 
-const order = ['setup', 'visibility', 'signup', 'approve', 'pay', 'projects', 'review', 'public', 'search', 'wa', 'nearby', 'sold', 'mincancel', 'cancel', 'failed'];
+// Bank transfer: developer asks for an invoice → nothing live while unpaid → team creates the
+// invoice (emailed, numbered, one open at a time) → void + re-create → mark paid → active, FUNDADOR
+// badge, project live → month 2 invoice (amount from the quote, period continues) → period ends
+// unpaid → cron past_due + reminder → paid again → active. Card-only rules refused.
+P.bank = async () => {
+  const k = 'bank';
+  if (!USERS.bank) USERS.bank = { email: 'omar+devpack-bank@airosofts.com', full_name: 'Prueba Transferencia (test)' };
+  if (!state.users?.bank) await ensureUser(k);
+  const [cfg] = await db('GET', 'dev_package_config', 'select=allow_emails&id=eq.default');
+  if (!cfg.allow_emails.includes(USERS.bank.email)) await db('PATCH', 'dev_package_config', 'id=eq.default', { allow_emails: [...cfg.allow_emails, USERS.bank.email] });
+  const d0 = await signup(k, 'Prueba Transferencia Desarrollos', ['+923362771289'], '#7a4b2f');
+  if (d0.status !== 'approved') await decide('developer', d0.id, 'approve');
+  const out = { developerId: d0.id };
+
+  // 1. developer picks "bank transfer" on the plan page
+  const q = await web('/api/developer/checkout?plan=proyecto&months=6&coupon=FUNDADOR', { user: user(k) });
+  must(q.ok && q.quote?.today > 0, 'quote for proyecto 6m FUNDADOR', q);
+  let s = await subOf(d0.id);
+  if (!s || s.status === 'canceled') {
+    const r = await web('/api/developer/checkout', { method: 'POST', user: user(k), json: { plan: 'proyecto', months: 6, coupon: 'FUNDADOR', method: 'bank' } });
+    must(r.status === 200 && r.ok && r.method === 'bank' && !r.clientSecret, 'bank checkout: no card form, invoice requested', r);
+    out.checkout = { status: r.status, method: r.method, today: r.today, subscriptionStatus: r.subscription?.status, payment_method: r.subscription?.payment_method, stripe_subscription_id: r.subscription?.stripe_subscription_id || null };
+    s = await subOf(d0.id);
+  }
+  out.quote = { today: q.quote.today, schedule: q.quote.schedule?.map((x) => x.amount) };
+  must(s.status === 'incomplete' && s.payment_method === 'bank', 'sub incomplete + bank until paid', s);
+
+  // 2. unpaid: a project can be drafted/approved but nothing is public
+  const pid = await createProject(k, { key: 'b1', name: 'Edificio Transferencia Prueba', zone: 'Recoleta', lat: -25.2930, lng: -57.5600, stage: 'construction', delivery: '2027-09', photos: [21] });
+  const [pr0] = await db('GET', 'projects', `select=status&id=eq.${pid}`);
+  if (pr0.status !== 'approved') await decide('project', pid, 'approve', 'OK');
+  await fetch(`${WEB}/api/devpack/revalidate`, { method: 'POST', headers: { 'x-devpack-secret': WENV.DEVPACK_REVALIDATE_SECRET } });
+  const liveUnpaid = (await web('/api/mobile/proyectos', { user: user('main') })).projects.some((p) => p.id === pid);
+  const pageUnpaid = (await web('/proyectos/asuncion/edificio-transferencia-prueba', { user: user('main'), raw: true })).status;
+  must(!liveUnpaid, 'unpaid bank sub: project not live', { liveUnpaid, pageUnpaid });
+  out.unpaid = { projectInPresaleList: liveUnpaid, projectPage: pageUnpaid };
+
+  // 3. card rules refused for bank, bank actions refused for card subs
+  const mainDev = await devOf('main');
+  const notBank = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: mainDev.id } });
+  must(notBank.status === 409 && notBank.error === 'not_bank', 'card subscription cannot get a bank invoice', notBank);
+  const [cardInv] = await db('GET', 'dev_invoices', `select=id&developer_id=eq.${mainDev.id}&kind=eq.stripe&limit=1`);
+  const markCard = await admin(`/api/developers/invoices/${cardInv.id}`, { method: 'POST', json: { action: 'paid' } });
+  must(markCard.status === 409 && markCard.error === 'not_bank', 'Stripe invoice cannot be marked paid by hand', markCard);
+  out.refusals = { bankInvoiceForCardSub: notBank.error, markStripeInvoicePaid: markCard.error };
+
+  // 4. admin sees the next invoice amount (month 1)
+  const list = await admin('/api/developers?view=accounts');
+  const row = (list.developers || []).find((x) => x.id === d0.id);
+  must(row?.nextInvoice?.amount === q.quote.today && row.nextInvoice.month === 1, 'admin: next bank invoice = month 1 amount', row?.nextInvoice);
+  out.adminNextInvoice = row.nextInvoice;
+
+  // 5. create → second create refused → void → create again (new number)
+  const inv1 = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: d0.id, note: 'Factura de prueba (sandbox).' } });
+  must(inv1.status === 200 && inv1.invoice?.status === 'open' && Number(inv1.invoice.amount_usd) === q.quote.today, 'bank invoice created', inv1);
+  const dupe = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: d0.id } });
+  must(dupe.status === 409 && dupe.error === 'open_invoice_exists', 'only one open bank invoice', dupe);
+  const devView = await web('/api/developer', { user: user(k) });
+  const seen = JSON.stringify(devView).includes(inv1.invoice.number);
+  const voided = await admin(`/api/developers/invoices/${inv1.invoice.id}`, { method: 'POST', json: { action: 'void' } });
+  must(voided.status === 200 && voided.invoice.status === 'void', 'void open invoice', voided);
+  const inv2 = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: d0.id } });
+  must(inv2.status === 200 && inv2.invoice.number !== inv1.invoice.number, 'new invoice after void gets the next number', inv2);
+  out.invoices = { first: { number: inv1.invoice.number, amount: inv1.invoice.amount_usd, due_at: inv1.invoice.due_at, email: inv1.email }, secondWhileOpen: dupe.error, developerSeesInvoice: seen, voided: voided.invoice.status, replacement: { number: inv2.invoice.number, amount: inv2.invoice.amount_usd, email: inv2.email } };
+
+  // 6. mark paid → active, commitment, FUNDADOR badge, project live
+  const paid = await admin(`/api/developers/invoices/${inv2.invoice.id}`, { method: 'POST', json: { action: 'paid' } });
+  must(paid.status === 200 && paid.subscription?.status === 'active' && paid.first, 'mark paid → active', paid);
+  const again = await admin(`/api/developers/invoices/${inv2.invoice.id}`, { method: 'POST', json: { action: 'paid' } });
+  must(again.status === 409 && again.error === 'not_open', 'cannot mark paid twice', again);
+  const voidPaid = await admin(`/api/developers/invoices/${inv2.invoice.id}`, { method: 'POST', json: { action: 'void' } });
+  must(voidPaid.status === 409, 'cannot void a paid invoice', voidPaid);
+  await sleep(1500);
+  const liveNow = (await web('/api/mobile/proyectos', { user: user('main') })).projects.some((p) => p.id === pid);
+  const pagePaid = (await web('/proyectos/asuncion/edificio-transferencia-prueba', { user: user('main'), raw: true })).status;
+  must(liveNow && pagePaid === 200, 'paid → project live', { liveNow, pagePaid });
+  const dev1 = await devOf(k);
+  out.paid = { subscription: { status: paid.subscription.status, period: paid.period, commitment_end: paid.subscription.commitment_end }, markPaidTwice: again.error, voidPaid: voidPaid.error, founding: dev1.founding, founding_until: dev1.founding_until, projectLive: liveNow, projectPage: pagePaid };
+  must(dev1.founding === true, 'FUNDADOR badge on first bank payment', dev1);
+
+  // 7. month 2: amount from the quote, period continues from the last end
+  const inv3 = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: d0.id } });
+  const m2 = q.quote.schedule?.[1]?.amount;
+  must(inv3.status === 200 && inv3.month === 2 && Number(inv3.invoice.amount_usd) === m2, 'month 2 invoice amount from the quote', { inv3, m2 });
+  const paid3 = await admin(`/api/developers/invoices/${inv3.invoice.id}`, { method: 'POST', json: { action: 'paid' } });
+  must(paid3.status === 200 && paid3.period.start === paid.period.end && !paid3.first, 'month 2 period starts where month 1 ended', paid3);
+  out.month2 = { number: inv3.invoice.number, amount: inv3.invoice.amount_usd, period: paid3.period, commitmentUnchanged: paid3.subscription.commitment_end === paid.subscription.commitment_end };
+
+  // 8. period ends unpaid → cron marks past_due + reminder (sandbox: move the period end into the past)
+  const s2 = await subOf(d0.id);
+  await db('PATCH', 'dev_subscriptions', `id=eq.${s2.id}`, { current_period_end: new Date(Date.now() - 3600e3).toISOString() });
+  const cron = await (await fetch(`${WEB}/api/cron/devpack`, { headers: { authorization: `Bearer ${WENV.CRON_SECRET}` } })).json();
+  const pd = await subOf(d0.id);
+  must(pd.status === 'past_due' && cron.bankPastDue >= 1, 'cron: unpaid bank period → past_due', { cron, pd });
+  const reminders = await db('GET', 'email_log', `select=dedupe_key,status,to_email&dedupe_key=like.devpack%25${pd.id}%25`);
+  const liveGrace = (await web('/api/mobile/proyectos', { user: user('main') })).projects.some((p) => p.id === pid);
+  // 9. pays late → active again; extras never went off
+  const inv4 = await admin('/api/developers/invoices', { method: 'POST', json: { developerId: d0.id } });
+  must(inv4.status === 200 && inv4.month === 3, 'month 3 invoice while past_due', inv4);
+  const paid4 = await admin(`/api/developers/invoices/${inv4.invoice.id}`, { method: 'POST', json: { action: 'paid' } });
+  must(paid4.subscription?.status === 'active' && !paid4.subscription.past_due_since, 'late payment → active again', paid4);
+  out.unpaidPeriod = { cron, status: pd.status, past_due_since: pd.past_due_since, reminderEmails: reminders, projectLiveDuringGrace: liveGrace, latePayment: { number: inv4.invoice.number, amount: inv4.invoice.amount_usd, status: paid4.subscription.status, period: paid4.period } };
+
+  const allInv = await db('GET', 'dev_invoices', `select=number,kind,amount_usd,status,period_start,period_end&developer_id=eq.${d0.id}&order=created_at.asc`);
+  out.invoiceLedger = allInv;
+  ev('bank_transfer', out);
+};
+
+const order = ['setup', 'visibility', 'signup', 'approve', 'pay', 'projects', 'review', 'public', 'search', 'wa', 'nearby', 'sold', 'mincancel', 'cancel', 'failed', 'bank'];
 const want = process.argv.slice(2);
 const run = want.includes('all') ? order : want.length ? want : order;
 for (const ph of run) {
