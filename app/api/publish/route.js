@@ -16,6 +16,7 @@ import { zoneCanonical, dedupeKey } from '@/lib/dedupe';
 import { put } from '@/lib/b2';
 import { stampLogo } from '@/lib/stampLogo';
 import { rawStoreType } from '@/lib/heicPhoto';
+import { readableImage } from '@/lib/heicConvert';
 import { getSession } from '@/lib/auth';
 import { startListingScan, publishListing, listingRef } from '@/lib/listingScan';
 import { SCAN_STATUS } from '@/lib/scanVerdict';
@@ -81,7 +82,11 @@ export async function POST(req) {
   try { order = JSON.parse(get('photo_order') || 'null'); } catch { order = null; }
   const sources = Array.isArray(order) ? orderedPhotoSources(order, files.length, ownerFolders(session)) : files.map((_, i) => ({ file: i }));
   const raws = await Promise.all(sources.map(async (src) => {
-    try { const f = src.file != null ? files[src.file] : null; return f ? Buffer.from(await f.arrayBuffer()) : await draftPhotoBytes(src.key); } catch { return null; }
+    try {
+      const f = src.file != null ? files[src.file] : null;
+      const b = f ? Buffer.from(await f.arrayBuffer()) : await draftPhotoBytes(src.key);
+      return b ? await readableImage(b) : null;   // iPhone HEIC → JPEG (lib/heicConvert.js)
+    } catch { return null; }
   }));
   const photoHashes = await Promise.all(raws.map((b) => (b ? dHash(b).catch(() => null) : null)));
 

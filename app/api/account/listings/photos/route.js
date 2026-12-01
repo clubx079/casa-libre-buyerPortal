@@ -13,6 +13,7 @@ import { select, insert, update, remove } from '@/lib/db';
 import { put, remove as removeObject } from '@/lib/b2';
 import { stampLogo } from '@/lib/stampLogo';
 import { rawStoreType } from '@/lib/heicPhoto';
+import { readableImage } from '@/lib/heicConvert';
 import { startListingScan, publishListing, releaseFromQuarantine } from '@/lib/listingScan';
 import { SCAN_STATUS } from '@/lib/scanVerdict';
 
@@ -65,7 +66,7 @@ export async function POST(req) {
     if (o.key) return byKey.get(o.key);
     try {
       const f = files[o.file];
-      const raw = Buffer.from(await f.arrayBuffer());
+      const raw = await readableImage(Buffer.from(await f.arrayBuffer()));   // iPhone HEIC → JPEG (lib/heicConvert.js)
       let buf = raw, { ext, ct } = rawStoreType(raw, f.name, f.type);   // HEIC keeps its real type (lib/heicPhoto.js)
       try { buf = await stampLogo(raw); ct = 'image/webp'; ext = 'webp'; } catch {}
       const s = await put(`user-uploads/${p.slug || p.id}/${crypto.randomUUID()}.${ext}`, buf, ct);
