@@ -19,6 +19,7 @@ import { getSession } from '@/lib/auth';
 import * as dbApi from '@/lib/db';
 import { put, getBytes, remove as removeObject } from '@/lib/b2';
 import { stampLogo } from '@/lib/stampLogo';
+import { rawStoreType } from '@/lib/heicPhoto';
 import { readListingFields } from '@/lib/listingFields';
 import { listingE164 } from '@/lib/listingPhone';
 import { geocode } from '@/lib/geocodeListing';
@@ -112,7 +113,7 @@ export async function POST(req) {
     try {
       const f = files[o.f];
       const raw = Buffer.from(await f.arrayBuffer());
-      let buf = raw, ct = f.type || 'image/jpeg', ext = (String(f.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      let buf = raw, { ext, ct } = rawStoreType(raw, f.name, f.type);   // HEIC keeps its real type (lib/heicPhoto.js)
       try { buf = await stampLogo(raw); ct = 'image/webp'; ext = 'webp'; } catch {}
       const s = await put(`user-uploads/${p.slug || p.id}/${crypto.randomUUID()}.${ext}`, buf, ct);
       originals.set(s.key, raw);

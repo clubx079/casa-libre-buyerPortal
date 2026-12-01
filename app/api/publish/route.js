@@ -15,6 +15,7 @@ import { claimGuestDrafts } from '@/lib/guestDrafts';
 import { zoneCanonical, dedupeKey } from '@/lib/dedupe';
 import { put } from '@/lib/b2';
 import { stampLogo } from '@/lib/stampLogo';
+import { rawStoreType } from '@/lib/heicPhoto';
 import { getSession } from '@/lib/auth';
 import { startListingScan, publishListing, listingRef } from '@/lib/listingScan';
 import { SCAN_STATUS } from '@/lib/scanVerdict';
@@ -186,7 +187,8 @@ export async function POST(req) {
       // Brand every user photo with the Casa Libre mascot — best-effort: if stamping
       // fails (e.g. sharp unavailable), fall back to the original bytes.
       const name = f ? f.name : src.key;
-      let buf = raw, ext = (String(name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg', ct = f?.type || (ext === 'webp' ? 'image/webp' : ext === 'png' ? 'image/png' : 'image/jpeg');
+      // (not stamped → stored as what it really is: an iPhone HEIC named .jpg stays .heic, lib/heicPhoto.js)
+      let buf = raw, { ext, ct } = rawStoreType(raw, name, f?.type);
       try { buf = await stampLogo(raw); ext = 'webp'; ct = 'image/webp'; } catch {}
       const stored = await put(`user-uploads/${slug}/${i}.${ext}`, buf, ct);
       return {

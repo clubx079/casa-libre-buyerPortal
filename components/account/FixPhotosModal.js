@@ -3,23 +3,24 @@
 // didn't accept marked in red. The seller removes those, adds new ones and submits again
 // → the listing goes back to "Checking photos…" (POST /api/account/listings/photos).
 import { useEffect, useRef, useState } from 'react';
+import { prepPhotos } from '@/lib/photoPrep';
 
 const MAX = 20;
 const T = {
   es: {
     title: 'Cambiar fotos', why: 'Algunas fotos pueden tener contenido para adultos (+18), dañino, ofensivo o sin relación con la propiedad.',
     hint: 'Quitá las fotos marcadas en rojo y agregá otras.', bad: 'No aceptada', cover: 'Portada', add: 'Agregar fotos',
-    cancel: 'Cancelar', submit: 'Enviar de nuevo', sending: 'Enviando…', removeBad: 'Primero quitá las fotos marcadas en rojo.', fail: 'No se pudo enviar. Probá de nuevo.', loading: 'Cargando fotos…',
+    cancel: 'Cancelar', submit: 'Enviar de nuevo', sending: 'Enviando…', removeBad: 'Primero quitá las fotos marcadas en rojo.', fail: 'No se pudo enviar. Probá de nuevo.', loading: 'Cargando fotos…', whyFormat: 'Una foto está en un formato que no se puede mostrar (HEIC de iPhone). Reemplazala por una foto JPG.', heic: 'Una foto está en formato HEIC y este navegador no la puede convertir. Elegila como JPG o subila desde el celular.',
   },
   en: {
     title: 'Fix photos', why: 'Some photos may show 18+, harmful, abusive or unrelated content.',
     hint: 'Remove the photos marked in red and add others.', bad: 'Not accepted', cover: 'Cover', add: 'Add photos',
-    cancel: 'Cancel', submit: 'Submit again', sending: 'Sending…', removeBad: 'Remove the photos marked in red first.', fail: "Couldn't send. Please try again.", loading: 'Loading photos…',
+    cancel: 'Cancel', submit: 'Submit again', sending: 'Sending…', removeBad: 'Remove the photos marked in red first.', fail: "Couldn't send. Please try again.", loading: 'Loading photos…', whyFormat: "A photo is in a format that can't be shown (iPhone HEIC). Replace it with a JPG photo.", heic: "A photo is in HEIC format and this browser can't convert it. Choose it as JPG or upload it from your phone.",
   },
   pt: {
     title: 'Corrigir fotos', why: 'Algumas fotos podem conter conteúdo 18+, prejudicial, abusivo ou sem relação com o imóvel.',
     hint: 'Remova as fotos marcadas em vermelho e adicione outras.', bad: 'Não aceita', cover: 'Capa', add: 'Adicionar fotos',
-    cancel: 'Cancelar', submit: 'Enviar novamente', sending: 'Enviando…', removeBad: 'Primeiro remova as fotos marcadas em vermelho.', fail: 'Não foi possível enviar. Por favor, tente novamente.', loading: 'Carregando fotos…',
+    cancel: 'Cancelar', submit: 'Enviar novamente', sending: 'Enviando…', removeBad: 'Primeiro remova as fotos marcadas em vermelho.', fail: 'Não foi possível enviar. Por favor, tente novamente.', loading: 'Carregando fotos…', whyFormat: 'Uma foto está num formato que não pode ser exibido (HEIC do iPhone). Substitua por uma foto JPG.', heic: 'Uma foto está no formato HEIC e este navegador não consegue convertê‑la. Escolha como JPG ou envie pelo celular.',
   },
 };
 
@@ -33,18 +34,19 @@ export default function FixPhotosModal({ listing, lang, onClose, onDone }) {
 
   useEffect(() => {
     fetch(`/api/account/listings/photos?id=${encodeURIComponent(listing.id)}`).then((r) => r.json())
-      .then((j) => setItems((j.photos || []).map((p) => ({ key: p.key, url: p.url, bad: p.verdict === 'fail' }))))
+      .then((j) => setItems((j.photos || []).map((p) => ({ key: p.key, url: p.url, bad: p.verdict === 'fail', category: p.category || null }))))
       .catch(() => setItems([]));
     return () => made.current.forEach((u) => URL.revokeObjectURL(u));
   }, [listing.id]);
 
-  const addFiles = (list) => {
-    const fresh = [...list].filter((f) => f.type.startsWith('image/')).map((file) => {
+  const addFiles = async (list) => {
+    const { files, heic } = await prepPhotos(list);   // iPhone HEIC → JPEG where the browser can (lib/photoPrep.js)
+    const fresh = files.map((file) => {
       const url = URL.createObjectURL(file); made.current.push(url);
       return { file, url };
     });
     setItems((cur) => [...(cur || []), ...fresh].slice(0, MAX));
-    setErr('');
+    setErr(heic.length ? t.heic : '');
   };
   const removeAt = (i) => { setItems((cur) => cur.filter((_, k) => k !== i)); setErr(''); };
 
@@ -71,7 +73,7 @@ export default function FixPhotosModal({ listing, lang, onClose, onDone }) {
       <div className="bg-paper w-full sm:max-w-[620px] max-h-[92vh] overflow-y-auto rounded-t-[22px] sm:rounded-card p-5 sm:p-6" onClick={(e) => e.stopPropagation()} data-testid="fix-photos">
         <h2 className="text-[22px] font-bold tracking-head">{t.title}</h2>
         {listing.label && <p className="text-[13px] text-ink/55 mt-0.5">{listing.label}</p>}
-        <p className="text-[13.5px] text-red-700 mt-3">{t.why}</p>
+        <p className="text-[13.5px] text-red-700 mt-3">{items?.some((x) => x.bad && x.category === 'format') && items.filter((x) => x.bad).every((x) => x.category === 'format') ? t.whyFormat : t.why}</p>
         <p className="text-[13px] text-ink/60 mt-1">{t.hint}</p>
 
         {items === null ? (

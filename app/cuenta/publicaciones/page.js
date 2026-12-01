@@ -132,6 +132,7 @@ const D = {
     pendingNote: 'Guardada, pero no está en el sitio: ya usaste tus publicaciones gratis del mes. Pagala para publicarla.', payPublish: 'Pagar y publicar',
     endedNote: (d) => `Terminó${d ? ` el ${d}` : ''} y ya no está en el sitio. Extendela para volver a publicarla.`, extend: 'Extender', paidChip: 'Publicación paga', freeChip: 'Publicación gratis',
     rejectedNote: 'No la publicamos: algunas fotos pueden tener contenido para adultos (+18), dañino, ofensivo o sin relación con la propiedad. Cambialas y enviala de nuevo.',
+    rejectedFormat: 'No la publicamos todavía: una foto está en un formato que no se puede mostrar (HEIC de iPhone). Reemplazala por una foto JPG y enviala de nuevo.',
     fix: 'Cambiar fotos', edit: 'Editar',
     emptyDrafts: 'No tenés borradores. Si empezás a publicar y no terminás, lo guardamos acá.',
     saved: (s) => `Guardado ${s}`, missing: 'Falta', miss: { price: 'precio', area: 'superficie', phone: 'teléfono', photos: 'fotos' },
@@ -146,6 +147,7 @@ const D = {
     pendingNote: "Saved, but not on the site: you've used this month's free listings. Pay to publish it.", payPublish: 'Pay and publish',
     endedNote: (d) => `It ended${d ? ` on ${d}` : ''} and is off the site. Extend it to bring it back.`, extend: 'Extend', paidChip: 'Paid listing', freeChip: 'Free listing',
     rejectedNote: "We didn't publish it: some photos may show 18+, harmful, abusive or unrelated content. Replace them and submit again.",
+    rejectedFormat: "Not published yet: a photo is in a format that can't be shown (iPhone HEIC). Replace it with a JPG photo and submit again.",
     fix: 'Fix photos', edit: 'Edit',
     emptyDrafts: "No drafts. If you start a listing and don't finish, we keep it here.",
     saved: (s) => `Saved ${s}`, missing: 'Missing', miss: { price: 'price', area: 'area', phone: 'phone', photos: 'photos' },
@@ -160,6 +162,7 @@ const D = {
     pendingNote: 'Salvo, mas ainda não está no site: você já usou os anúncios gratuitos deste mês. Pague para publicá‑lo.', payPublish: 'Pagar e publicar',
     endedNote: (d) => `Encerrado${d ? ` em ${d}` : ''} e fora do site. Estenda para trazê‑lo de volta.`, extend: 'Estender', paidChip: 'Anúncio pago', freeChip: 'Anúncio grátis',
     rejectedNote: 'Não publicamos: algumas fotos podem conter conteúdo adulto (+18), prejudicial, ofensivo ou sem relação com o imóvel. Substitua‑as e envie novamente.',
+    rejectedFormat: 'Ainda não publicamos: uma foto está num formato que não pode ser exibido (HEIC do iPhone). Substitua por uma foto JPG e envie novamente.',
     fix: 'Corrigir fotos', edit: 'Editar',
     emptyDrafts: 'Nenhum rascunho. Se você começar a anunciar e não terminar, salvamos aqui.',
     saved: (s) => `Salvo ${s}`, missing: 'Faltando', miss: { price: 'preço', area: 'área', phone: 'telefone', photos: 'fotos' },
@@ -551,7 +554,7 @@ export default function MyListingsPage() {
             {rejected.map((l) => (
               <ListingCard key={l.id} l={l} action={
                 <div className="flex flex-col gap-2.5" data-testid="rejected-card">
-                  <p className="text-[12.5px] leading-snug text-red-700">{x.rejectedNote}</p>
+                  <p className="text-[12.5px] leading-snug text-red-700">{l.rejectedPhotos?.length > 0 && l.rejectedPhotos.every((ph) => ph.category === 'format') ? x.rejectedFormat : x.rejectedNote}</p>
                   {l.rejectedPhotos?.length > 0 && (
                     <div className="flex gap-1.5 flex-wrap">
                       {l.rejectedPhotos.slice(0, 6).map((ph) => (

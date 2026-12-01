@@ -13,6 +13,7 @@
 // gets the same wizard, minus the parts we already know: their name and email are
 // taken from the session and the confirmation step is skipped entirely.
 import { typeOptions, normalizeTypeKey, areaRange } from '@/lib/propertyTypeOptions';
+import { prepPhotos } from '@/lib/photoPrep';
 import { createContext, useContext, useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
 import WaDeliveryNote from './WaDeliveryNote';
@@ -109,6 +110,7 @@ const DICT = {
     currencyPh: 'Moneda', errCurrency: 'Elegí la moneda', extraNote: 'Se publica en US$, convertido al cambio del día.',
     resumedNote: 'Seguimos donde lo dejaste.', startOver: 'Empezar de nuevo',
     errArea: 'Ingresá la superficie', errAreaRange: (max) => `La superficie debe estar entre 5 y ${max.toLocaleString('es-PY')} m²`, errPhone: 'Ingresá un teléfono válido', errPhotos: 'Agregá al menos una foto',
+    errHeic: 'Una foto está en formato HEIC (iPhone) y este navegador no la puede convertir. Elegila como JPG (en el iPhone: Ajustes › Cámara › Formatos › Más compatible) o subila desde el celular.',
     errSubmit: 'No se pudo publicar. Intentá de nuevo.',
   },
   en: {
@@ -176,6 +178,7 @@ const DICT = {
     currencyPh: 'Currency', errCurrency: 'Choose the currency', extraNote: "Published in US$, converted at today's rate.",
     resumedNote: 'Picking up where you left off.', startOver: 'Start over',
     errArea: 'Enter the area', errAreaRange: (max) => `Area must be between 5 and ${max.toLocaleString('en-US')} m²`, errPhone: 'Enter a valid phone', errPhotos: 'Add at least one photo',
+    errHeic: "A photo is in HEIC format (iPhone) and this browser can't convert it. Choose it as JPG (on iPhone: Settings › Camera › Formats › Most Compatible) or upload it from your phone.",
     errSubmit: 'Could not publish. Please try again.',
   },
   pt: {
@@ -242,6 +245,7 @@ const DICT = {
     currencyPh: 'Moeda', errCurrency: 'Selecione a moeda', extraNote: 'Publicado em US$, convertido à taxa do dia.',
     resumedNote: 'Continuando de onde parou.', startOver: 'Começar de novo',
     errArea: 'Informe a área', errAreaRange: (max) => `A área deve estar entre 5 e ${max.toLocaleString('pt-BR')} m²`, errPhone: 'Informe um telefone válido', errPhotos: 'Adicione ao menos uma foto',
+    errHeic: 'Uma foto está no formato HEIC (iPhone) e este navegador não consegue convertê‑la. Escolha como JPG (no iPhone: Ajustes › Câmera › Formatos › Mais Compatível) ou envie pelo celular.',
     errSubmit: 'Não foi possível publicar. Tente novamente.',
   },
 };
@@ -930,10 +934,11 @@ export default function SellFlowProvider({ children }) {
   };
 
   // ---- details + publish (step 3) ----
-  const addPhotos = (list) => {
-    const files = Array.from(list || []).filter((x) => x.type.startsWith('image/'));
-    setPhotos((p) => [...p, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 20));
-    setErrs((er) => (er.photos ? { ...er, photos: undefined } : er));
+  // iPhone HEIC photos are converted to JPEG first (lib/photoPrep.js); ones this browser can't convert are left out with a message
+  const addPhotos = async (list) => {
+    const { files, heic } = await prepPhotos(list);
+    if (files.length) setPhotos((p) => [...p, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 20));
+    setErrs((er) => (heic.length ? { ...er, photos: t.errHeic } : er.photos ? { ...er, photos: undefined } : er));
   };
   const removePhoto = (i) => {
     const gone = photos[i];
