@@ -45,8 +45,31 @@ test('only answers a reply to a formula template, recent, and only once', () => 
   // another template last → not ours
   const other = msg('outbound', 'template', '2026-11-03T11:00:00Z', { template: { name: 'cl_porfin_texto' } });
   assert.equal(formulaContext([other, yes, tpl], { now }), null);
-  // too old
-  assert.equal(formulaContext([tpl], { now: Date.parse('2026-11-20T00:00:00Z') }), null);
+  // a TYPED reply (no reply_to_wamid): the newest template counts for 30 days, not after
+  assert.equal(formulaContext([yes, tpl], { now: Date.parse('2026-11-20T00:00:00Z') })?.template, 'cl_inmobiliarias_cartera');
+  assert.equal(formulaContext([tpl], { now: Date.parse('2026-12-10T00:00:00Z') }), null);
+});
+
+test('a BUTTON TAP is answered however old the template is (Matías Miranda: tapped SÍ 15 days later, got nothing)', () => {
+  // his real messages (Relay): template on Nov 10, button tap on Nov 25 pointing at its wamid
+  const tpl = msg('outbound', 'template', '2026-11-10T10:47:00Z', { template: { name: 'cl_agentes_estadisticas' }, wamid: 'wamid.TPL' });
+  const tap = msg('inbound', 'button', '2026-11-25T16:13:27Z', { text: 'SÍ', reply_to_wamid: 'wamid.TPL', wamid: 'wamid.TAP' });
+  const now = Date.parse('2026-11-25T16:13:30Z');
+  const ctx = formulaContext([tap, tpl], { now });
+  assert.equal(ctx?.template, 'cl_agentes_estadisticas');
+  assert.equal(ctx.audience, 'agentes');
+  assert.equal(ctx.alreadyAnswered, false);
+  // even 6 months later
+  assert.equal(formulaContext([tap, tpl], { now: Date.parse('2027-05-25T00:00:00Z') })?.template, 'cl_agentes_estadisticas');
+  // the tap points at the formula template even if a newer, different template was sent after it
+  const newer = msg('outbound', 'template', '2026-11-20T10:00:00Z', { template: { name: 'cl_porfin_texto' }, wamid: 'wamid.NEW' });
+  assert.equal(formulaContext([tap, newer, tpl], { now })?.template, 'cl_agentes_estadisticas');
+  // a tap on a NON-formula template is not ours
+  const tapNew = msg('inbound', 'button', '2026-11-25T16:13:27Z', { text: 'SÍ', reply_to_wamid: 'wamid.NEW' });
+  assert.equal(formulaContext([tapNew, newer, tpl], { now }), null);
+  // still answered only once
+  const answered = msg('outbound', 'text', '2026-11-25T16:13:29Z', { text: yesReply('agentes') });
+  assert.equal(formulaContext([answered, tap, tpl], { now }).alreadyAnswered, true);
 });
 
 test("the person's code: same as the admin's recipientRef, on the short link and as utm_term", () => {
