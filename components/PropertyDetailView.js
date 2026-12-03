@@ -4,7 +4,7 @@
 // bordered specs rail · description · features · publish-meta · WhatsApp contact
 // card · mobile sticky bar. Bilingual labels (ES default) via useLang; property
 // content comes from the DB.
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr, localeFor } from '@/lib/i18n';
@@ -14,7 +14,7 @@ import { typeLabel } from '@/lib/propertyType';
 import { track } from '@/lib/analytics';
 import { fmtUsd, fmtPyg, normalizePy, clRef, isUnverified, contactSellerFor, contactShort, unverifiedNote } from '@/lib/ui';
 import PropertyContactCard from '@/components/PropertyContactCard';
-import PartnerAd from '@/components/PartnerAd';
+import SponsoredAd from '@/components/SponsoredAd';
 import NoResponseReport from '@/components/NoResponseReport';
 import { useSellFlow } from '@/components/SellFlow';
 import SaveButton from '@/components/SaveButton';
@@ -101,6 +101,8 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
   // ── derived ──
   // Shared CL ref (tracking + display) — numeric ids render "CL-0002"-style.
   const listingRef = clRef(l.id ?? l.slug);
+  // what the ad targeting looks at (admin → Ads → Settings: all listings or chosen neighbourhoods)
+  const adListing = useMemo(() => ({ id: String(l.id ?? ''), city: l.city || '', barrio: l.neighborhood || '' }), [l.id, l.city, l.neighborhood]);
   const zone = [l.neighborhood, l.city].filter(Boolean).join(', ') || l.address || '';
   const tp = typeLabel(l.type, lang) || tr(lang, 'Propiedad', 'Property', 'Imóvel');
   const title = `${tp}${l.beds ? ` ${l.beds} ${t.bedShort}` : ''}${l.neighborhood ? ` · ${l.neighborhood}` : l.city ? ` · ${l.city}` : ''}`;
@@ -314,10 +316,8 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
         ))}
       </section>
 
-      {/* ── PARTNER AD (phones / narrow screens: under the photos; desktop shows it under the contact card) ── */}
-      <div className="hidden max-[920px]:block px-5 md:px-9 pt-4 max-w-[1180px] mx-auto">
-        <PartnerAd placement="mobile" listingRef={listingRef} lang={lang} />
-      </div>
+      {/* ── AD (admin → Ads; phones / narrow screens: under the photos; desktop shows it under the contact card) ── */}
+      <SponsoredAd placement="mobile" listing={adListing} listingRef={listingRef} lang={lang} wrapClassName="hidden max-[920px]:block px-5 md:px-9 pt-4 max-w-[1180px] mx-auto" />
 
       {/* ── LAYOUT ── */}
       <div className="grid gap-9 items-start px-5 md:px-9 pt-7 pb-28 max-w-[1180px] mx-auto [grid-template-columns:minmax(0,1fr)_360px] max-[920px]:grid-cols-1">
@@ -404,8 +404,8 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
         {/* CONTACT CARD */}
         <div>
           <PropertyContactCard sellerName={l.user_published ? l.contact_name : null} sellerPhoto={l.user_published ? l.seller_photo || null : null} sellerProfile={l.user_published ? l.seller_profile || null : null} listing={l} waDigits={waDigits || null} url={url} listingRef={listingRef} trackProps={trackProps} shortCode={l.short_code} />
-          {/* Partner ad — desktop only, under the WhatsApp contact card */}
-          <PartnerAd placement="sidebar" listingRef={listingRef} lang={lang} className="mt-4 max-[920px]:hidden" />
+          {/* Ad (admin → Ads) — desktop only, under the WhatsApp contact card */}
+          <SponsoredAd placement="sidebar" listing={adListing} listingRef={listingRef} lang={lang} className="mt-4 max-[920px]:hidden" />
           {/* Report + sell + partner funnels — one evenly-spaced column, no divider. */}
           <div className="mt-4 text-center flex flex-col items-center gap-3">
             <NoResponseReport propertyId={l.id} listingRef={listingRef} sellerName={l.contact_name} sellerPhone={l.contact_phone} />
