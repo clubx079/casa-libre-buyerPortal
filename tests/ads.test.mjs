@@ -1,7 +1,7 @@
 // Property-page ads: which ad shows on which listing, when (lib/ads/core.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { norm, localParts, inHours, inDates, onDay, areaMatches, adCheck, pickAd, adHref, publicAd, FALLBACK_ADS, isUuid } from '../lib/ads/core.js';
+import { norm, localParts, inHours, inDates, onDay, areaMatches, adCheck, pickAd, adHref, waHref, publicAd, FALLBACK_ADS, CASA_LIMPIA_CITIES, isUuid } from '../lib/ads/core.js';
 
 const TZ = 'America/Asuncion';
 // Wednesday 2026-12-02 15:30 in Asunción (UTC-3) = 18:30 UTC
@@ -83,7 +83,8 @@ test('publicAd: browser shape, English falls back to Spanish', () => {
   const a = publicAd({ ...base, title: 'Hola', body: 'Cuerpo', cta_label: 'Ver' }, 'sidebar');
   assert.equal(a.es.title, 'Hola');
   assert.equal(a.en.title, 'Hola');
-  assert.equal(a.en.label, 'Sponsored');
+  assert.equal(a.en.cta, 'Visit website');
+  assert.equal(a.wa, null);
   assert.equal(a.external, false);
   assert.equal('target_areas' in a, false);
   assert.equal(publicAd(null, 'sidebar'), null);
@@ -95,4 +96,44 @@ test('fallback: Paraguay keeps CasaLimpia before the migration', () => {
   assert.equal(ad.advertiser, 'CasaLimpia');
   assert.equal(isUuid(ad.id), false);   // never counted in ad_events
   assert.equal(isUuid('6b1f5f2e-8c0e-4a51-9a2e-ca5a11a0c001'), true);
+});
+
+test('WhatsApp button: only wa.me / api.whatsapp.com; an ad needs WhatsApp or a site', () => {
+  const wa = 'https://wa.me/595972993999?text=Hola%20Casa%20Limpia';
+  assert.equal(waHref({ whatsapp_url: wa }), wa);
+  assert.equal(waHref({ whatsapp_url: 'https://api.whatsapp.com/send?phone=595972993999' }), 'https://api.whatsapp.com/send?phone=595972993999');
+  assert.equal(waHref({ whatsapp_url: 'https://evil.com/wa.me/1' }), null);
+  assert.equal(waHref({ whatsapp_url: 'http://wa.me/1' }), null);
+  assert.equal(waHref({}), null);
+  const waOnly = publicAd({ ...base, title: 'X', link_url: '', whatsapp_url: wa }, 'mobile');
+  assert.equal(waOnly.wa, wa);
+  assert.equal(waOnly.href, null);
+  assert.equal(publicAd({ ...base, title: 'X', link_url: '', whatsapp_url: '' }, 'mobile'), null);
+});
+
+test('CasaLimpia: its 7 cities (any neighbourhood), WhatsApp first, own website — not our page', () => {
+  const at = (city, barrio = '') => pickAd(FALLBACK_ADS.py, { placement: 'mobile', listing: { id: '1', city, barrio }, now: WED_1530, tz: TZ });
+  for (const c of CASA_LIMPIA_CITIES) assert.ok(at(c, 'Centro'), c);
+  assert.ok(at('Lambare'));                    // accents / case don't matter
+  assert.ok(at('fernando de la mora', 'Zona Norte'));
+  assert.equal(at('Capiatá'), null);
+  assert.equal(at('Encarnación'), null);
+  const p = publicAd(at('Luque'), 'sidebar');
+  assert.match(p.wa, /^https:\/\/wa\.me\/595972993999\?text=Hola%20Casa%20Limpia%2C%20los%20encontr%C3%A9%20en%20Casa-Libre/);
+  assert.equal(decodeURIComponent(new URL(p.wa).searchParams.get('text')), 'Hola Casa Limpia, los encontré en Casa-Libre y quiero consultar por una limpieza');
+  assert.match(p.href, /^https:\/\/casa-limpia\.com\.py\/\?utm_source=casa-libre/);
+  assert.equal(p.href.includes('casa-libre.com.py/casa-limpia'), false);
+  assert.equal(p.es.cta, 'Visitar sitio');
+  assert.equal(p.en.cta, 'Visit website');
+  assert.equal(p.en.label, 'Founding partner · Cleaning');
+});
+
+test('buttons go through /api/ads/go (server-side visit count); the real links stay on the server side', () => {
+  const p = publicAd({ ...FALLBACK_ADS.py[0], id: '6b1f5f2e-8c0e-4a51-9a2e-ca5a11a0c001' }, 'mobile');
+  assert.equal(p.go.wa, '/api/ads/go?ad=6b1f5f2e-8c0e-4a51-9a2e-ca5a11a0c001&to=wa&p=mobile');
+  assert.equal(p.go.site, '/api/ads/go?ad=6b1f5f2e-8c0e-4a51-9a2e-ca5a11a0c001&to=site&p=mobile');
+  assert.match(p.href, /utm_source=casa-libre&utm_medium=property_ad&utm_campaign=casalimpia&utm_content=mobile/);
+  const waOnly = publicAd({ ...FALLBACK_ADS.py[0], link_url: '' }, 'mobile');
+  assert.equal(waOnly.go.site, null);
+  assert.ok(waOnly.go.wa);
 });

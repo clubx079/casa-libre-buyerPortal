@@ -401,8 +401,9 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
           </div>
         </main>
 
-        {/* CONTACT CARD */}
-        <div>
+        {/* CONTACT CARD — the whole column sticks on desktop (card, ad and links move together,
+            so the card can never slide over the ad under it) */}
+        <div className="min-[921px]:sticky min-[921px]:top-5">
           <PropertyContactCard sellerName={l.user_published ? l.contact_name : null} sellerPhoto={l.user_published ? l.seller_photo || null : null} sellerProfile={l.user_published ? l.seller_profile || null : null} listing={l} waDigits={waDigits || null} url={url} listingRef={listingRef} trackProps={trackProps} shortCode={l.short_code} />
           {/* Ad (admin → Ads) — desktop only, under the WhatsApp contact card */}
           <SponsoredAd placement="sidebar" listing={adListing} listingRef={listingRef} lang={lang} className="mt-4 max-[920px]:hidden" />
