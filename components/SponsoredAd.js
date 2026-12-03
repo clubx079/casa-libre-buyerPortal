@@ -2,7 +2,7 @@
 // Property-page ad (admin → Ads → Settings decides which ad, where, when). One request per listing
 // page (/api/ads, shared by both placements) picks the ad for each placement:
 //   placement="sidebar"  desktop, right column under the contact card and its links
-//   placement="mobile"   phones / narrow screens, under the photos
+//   placement="mobile"   phones / narrow screens, under the property details (price, specs, zoning)
 // Looks like the partner card on /casa-limpia: logo box, name, small mono line, text, and two
 // buttons — "Chatear por WhatsApp" (wa.me with the advertiser's ready message) and "Visitar sitio"
 // (their website, with our UTM tags). Users go straight to the advertiser, never to a page of ours.

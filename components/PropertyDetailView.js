@@ -315,8 +315,6 @@ export default function PropertyDetailView({ l, url }) {
         ))}
       </section>
 
-      {/* ── AD (admin → Ads; phones / narrow screens: under the photos; desktop shows it under the contact card) ── */}
-      <SponsoredAd placement="mobile" listing={adListing} listingRef={listingRef} lang={lang} wrapClassName="hidden max-[920px]:block px-5 md:px-9 pt-4 max-w-[1180px] mx-auto" />
 
       {/* ── LAYOUT ── */}
       <div className="grid gap-9 items-start px-5 md:px-9 pt-7 pb-28 max-w-[1180px] mx-auto [grid-template-columns:minmax(0,1fr)_360px] max-[920px]:grid-cols-1">
@@ -360,6 +358,10 @@ export default function PropertyDetailView({ l, url }) {
           )}
 
           {l.zoning && <div className="mb-6 max-w-[62ch]"><ZoningBadge zoning={l.zoning} lang={lang} /></div>}
+
+          {/* ── AD (admin → Ads) — phones / narrow screens: under the property details (price, specs,
+              zoning), before the description — same place as the app. Desktop shows it under the contact card. ── */}
+          <SponsoredAd placement="mobile" listing={adListing} listingRef={listingRef} lang={lang} wrapClassName="hidden max-[920px]:block mb-6" />
 
           {paras.length > 0 && (
             <>
