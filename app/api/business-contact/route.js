@@ -1,7 +1,7 @@
 // POST /api/business-contact — the "Send email" quick form on /empresas.
 // Sends the visitor's question to the internal investor-inquiry inbox via Resend
-// (same branded system as every Casa Libre email). Recipient is env-only
-// (PARTNER_INQUIRY_EMAIL, else CONTACT_EMAIL). Anonymous — no session.
+// (same branded system as every Casa Libre email). Recipients: info@casa-libre.com always +
+// PARTNER_INQUIRY_EMAIL (else CONTACT_EMAIL) — lib/leadRecipients.js. Anonymous — no session.
 import { NextResponse } from 'next/server';
 import { sendBusinessInquiryEmail } from '@/lib/email';
 
