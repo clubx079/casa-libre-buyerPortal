@@ -21,6 +21,7 @@ import { CATEGORIES } from '@/lib/zoning/categories';
 import ZoningMapToggle, { useZoningOverlay } from '@/components/ZoningMapToggle';
 import VerifiedTag from '@/components/VerifiedTag';
 import ListingTags from '@/components/devpack/ListingTags';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import { StickyAppBadges } from '@/components/AppBadges';
 import AuthButton from '@/components/AuthButton';
 import { track } from '@/lib/analytics';
@@ -92,6 +93,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   const placeAreaRef = useRef(null);
   placeAreaRef.current = placeArea;
   const [typeF, setTypeF] = useState(initialType || 'all');
+  const projectsOn = useDevpackVisible();   // "Proyectos en desarrollo" pill → /proyectos
   const [priceF, setPriceF] = useState('all');
   const [bedF, setBedF] = useState('all');
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
@@ -767,7 +769,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             </div>
             <div className="px-5 overflow-y-auto flex-1 pb-3">
               <Section>{X.propType}</Section>
-              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}</div>
+              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}{projectsOn && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={false} onClick={() => { track('projects_type_filter', { from: 'propiedades_mobile' }); window.location.assign('/proyectos'); }} />}</div>
               <Section>{X.priceUsd}</Section>
               <div className="flex flex-wrap gap-2.5">{buckets.map((b) => <Pill key={b.k} label={b.l} on={priceF === b.k} onClick={() => setPriceF(priceF === b.k ? 'all' : b.k)} />)}</div>
               <Section>{X.bedrooms}</Section>

@@ -2,7 +2,7 @@
 import { notFound } from 'next/navigation';
 import MarketingShell from '@/components/MarketingShell';
 import ProjectDetail from '@/components/devpack/ProjectDetail';
-import { getLiveProject, getConfig } from '@/lib/devpack/data';
+import { getLiveProject, getLiveProjects, getConfig } from '@/lib/devpack/data';
 import { availableUnits, projectPath } from '@/lib/devpack/view';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
@@ -28,9 +28,13 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function Page({ params }) {
-  const p = await getLiveProject(params.ciudad, params.proyecto);
+  const live = await getLiveProjects();
+  const p = live.find((x) => x.citySlug === params.ciudad && x.slug === params.proyecto) || null;
   if (!p) notFound();
   const d = p.developer;
+  // "Otros proyectos de <desarrollador>" (else "Más proyectos en <ciudad>")
+  const others = live.filter((x) => x.id !== p.id && x.developerId === p.developerId);
+  const nearby = others.length ? [] : live.filter((x) => x.id !== p.id && x.citySlug === p.citySlug);
   const url = `${SITE}${projectPath(p)}`;
   const ld = [
     {
@@ -50,7 +54,7 @@ export default async function Page({ params }) {
   return (
     <MarketingShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, LT_ESC) }} />
-      <ProjectDetail project={p} />
+      <ProjectDetail project={p} others={others} nearby={nearby} />
     </MarketingShell>
   );
 }

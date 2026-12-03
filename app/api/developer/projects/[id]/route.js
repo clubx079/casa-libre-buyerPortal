@@ -1,7 +1,7 @@
 // One of my projects: GET (with units) · PATCH edit · DELETE (drafts only; its unit listings go with it).
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
 import { getUnitsOf, propagateProject, uniqueProjectSlug, myProject } from '@/lib/devpack/account';
-import { parseProject } from '@/lib/devpack/projectInput';
+import { parseProject, saveProjectRow } from '@/lib/devpack/projectInput';
 import { update, remove } from '@/lib/db';
 import { COUNTRY } from '@/lib/country';
 import { revalidateDevpack } from '@/lib/devpack/data';
@@ -26,7 +26,7 @@ export async function PATCH(req, { params }) {
   const { row, errors } = parseProject(await readJson(req), COUNTRY, { partial: true });
   if (errors.length) return fail('invalid', 400, { fields: errors });
   if ((row.name && row.name !== p.name) || (row.city_slug && row.city_slug !== p.city_slug)) row.slug = await uniqueProjectSlug(row.city_slug || p.city_slug, row.name || p.name, p.id);
-  const [next] = await update('projects', `id=eq.${p.id}`, { ...row, updated_at: new Date().toISOString() });
+  const [next] = await saveProjectRow((r) => update('projects', `id=eq.${p.id}`, r), { ...row, updated_at: new Date().toISOString() });
   await propagateProject(next, ctx.developer);
   if (p.status === 'approved') revalidateDevpack();
   return json({ ok: true, project: next });

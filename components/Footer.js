@@ -12,7 +12,7 @@ const L = {
   es: {
     tagline: `Comprá, alquilá y publicá propiedades en ${COUNTRY.name} — gratis.`,
     platform: 'Plataforma', company: 'Empresa', cities: 'Ciudades', compare: 'Comparar',
-    buy: 'Comprar propiedades', rent: 'Alquilar propiedades', all: 'Ver todas las propiedades', presale: 'Pre-venta / Proyectos nuevos', publish: 'Publicar gratis', getApp: 'Descargá la app',
+    buy: 'Comprar propiedades', rent: 'Alquilar propiedades', all: 'Ver todas las propiedades', presale: 'Proyectos en desarrollo', publish: 'Publicar gratis', getApp: 'Descargá la app',
     story: 'Nuestra historia', newsletter: 'Newsletter', guides: 'Guías', how: 'Cómo funciona', sell: 'Publicá tu propiedad', business: 'Para inversores', pmgmt: 'Administración de propiedades', contact: 'Contacto', faq: 'Preguntas frecuentes',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Términos', privacy: 'Privacidad',
@@ -21,7 +21,7 @@ const L = {
   en: {
     tagline: `Buy, rent and list properties in ${COUNTRY.name} — free.`,
     platform: 'Platform', company: 'Company', cities: 'Cities', compare: 'Compare',
-    buy: 'Buy properties', rent: 'Rent properties', all: 'Browse all listings', presale: 'Pre-construction / New developments', publish: 'List for free', getApp: 'Get the app',
+    buy: 'Buy properties', rent: 'Rent properties', all: 'Browse all listings', presale: 'New developments', publish: 'List for free', getApp: 'Get the app',
     story: 'Our story', newsletter: 'Newsletter', guides: 'Guides', how: 'How it works', sell: 'List your property', business: 'For Investors', pmgmt: 'Property management', contact: 'Contact', faq: 'FAQ',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Terms', privacy: 'Privacy',
@@ -30,7 +30,7 @@ const L = {
   pt: {
     tagline: `Compre, alugue e anuncie imóveis ${COUNTRY_PT.in} — grátis.`,
     platform: 'Plataforma', company: 'Empresa', cities: 'Cidades', compare: 'Comparar',
-    buy: 'Comprar imóveis', rent: 'Alugar imóveis', all: 'Ver todos os anúncios', presale: 'Pré-venda / Lançamentos', publish: 'Anuncie grátis', getApp: 'Baixe o app',
+    buy: 'Comprar imóveis', rent: 'Alugar imóveis', all: 'Ver todos os anúncios', presale: 'Lançamentos', publish: 'Anuncie grátis', getApp: 'Baixe o app',
     story: 'Nossa história', newsletter: 'Newsletter', guides: 'Guias', how: 'Como funciona', sell: 'Anuncie seu imóvel', business: 'Para investidores', pmgmt: 'Gestão de imóveis', contact: 'Contato', faq: 'Perguntas frequentes',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Termos', privacy: 'Privacidade',

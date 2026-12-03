@@ -49,6 +49,7 @@ export default function ProjectForm({ lang, project: initial, numbers = [] }) {
     name: initial?.name || '', city: initial?.city || COUNTRY.cities?.[0]?.name || '', zone: initial?.zone || '', address: initial?.address || '',
     lat: initial?.latitude ?? '', lng: initial?.longitude ?? '', month: m0, year: y0, stage: STAGE_DB_TO_UI[initial?.stage] || 'presale',
     video: initial?.video_url || '', description: initial?.description || '', amenities: (initial?.amenities || []).join(', '),
+    floors: initial?.floors ?? '', totalUnits: initial?.total_units ?? '',
   });
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
@@ -57,7 +58,7 @@ export default function ProjectForm({ lang, project: initial, numbers = [] }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const cities = [...new Set([...(COUNTRY.cities || []).map((c) => c.name), ...(f.city ? [f.city] : [])])];
 
-  const body = () => ({ name: f.name, city: f.city, zone: f.zone, address: f.address, lat: f.lat, lng: f.lng, stage: f.stage, delivery: `${f.year}-${f.month}`, video: f.video, description: f.description, amenities: f.amenities, currency: COUNTRY.currencyCode });
+  const body = () => ({ name: f.name, city: f.city, zone: f.zone, address: f.address, lat: f.lat, lng: f.lng, stage: f.stage, delivery: `${f.year}-${f.month}`, video: f.video, description: f.description, amenities: f.amenities, floors: f.floors, totalUnits: f.totalUnits, currency: COUNTRY.currencyCode });
 
   const save = async (e) => {
     e?.preventDefault();
@@ -135,6 +136,10 @@ export default function ProjectForm({ lang, project: initial, numbers = [] }) {
                 ))}
               </div>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className={label}>{tr(lang, 'Pisos (opcional)', 'Floors (optional)', 'Andares (opcional)')}</label><input className={input} inputMode="numeric" value={f.floors} onChange={set('floors')} placeholder="18" /></div>
+            <div><label className={label}>{tr(lang, 'Unidades en total (opcional)', 'Total units (optional)', 'Unidades no total (opcional)')}</label><input className={input} inputMode="numeric" value={f.totalUnits} onChange={set('totalUnits')} placeholder="96" /></div>
           </div>
           {project && (project.price_from || project.price_to) ? <p className="text-[13px] text-ink/60">{tr(lang, 'Precios (de tus unidades):', 'Prices (from your units):', 'Preços (das suas unidades):')} <b>{moneyShort(Number(project.price_from), project.currency)} – {moneyShort(Number(project.price_to), project.currency)}</b></p> : null}
         </Section>

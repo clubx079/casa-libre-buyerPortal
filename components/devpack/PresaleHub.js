@@ -9,7 +9,7 @@ import { tr } from '@/lib/i18n';
 import { availableUnits, projectPath as projectUrl, money, citiesOf } from '@/lib/devpack/view';
 import { ProjectCard, Filters, projectMatches, unitMatches, EMPTY_FILTERS, SponsoredTag, bedsLabel, useDelivery, priceSteps } from './ui';
 
-const PAGE = 4;
+const PAGE = 12;
 const UNITS_PAGE = 9;
 
 export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
@@ -40,7 +40,7 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
 
   const h1 = city
     ? tr(lang, `Proyectos nuevos en ${city.name}`, `New developments in ${city.name}`, `Lançamentos em ${city.name}`)
-    : tr(lang, 'Pre-venta y proyectos nuevos', 'Pre-construction and new developments', 'Pré-venda e lançamentos');
+    : tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos');
   const mapHref = `/mapa?tipo=preventa${citySlug ? `&ciudad=${citySlug}` : ''}`;
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -50,10 +50,10 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
       <section className="mb-12">
         {city ? (
           <nav className="text-[12.5px] text-ink/50 mb-3" aria-label="breadcrumb">
-            <Link href="/proyectos" className="hover:text-ink">{tr(lang, 'Proyectos', 'Developments', 'Lançamentos')}</Link> <span aria-hidden="true">/</span> {city.name}
+            <Link href="/proyectos" className="hover:text-ink">{tr(lang, 'Proyectos en desarrollo', 'Developments', 'Lançamentos')}</Link> <span aria-hidden="true">/</span> {city.name}
           </nav>
         ) : (
-          <div className="text-[12px] font-semibold uppercase tracking-label text-ink/45 mb-3">{tr(lang, 'Pre-venta', 'Pre-construction', 'Pré-venda')}</div>
+          <div className="text-[12px] font-semibold uppercase tracking-label text-ink/45 mb-3">{tr(lang, 'Pre-venta y en construcción', 'Pre-sale and under construction', 'Pré-venda e em construção')}</div>
         )}
         <h1 className="text-[clamp(32px,5.5vw,56px)] leading-[1.02] tracking-head font-bold mb-4 max-w-[820px]">
           {h1}
@@ -66,7 +66,7 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
             'Apartamentos, duplex e studios na planta e em construção, com preço por unidade, data de entrega e contato direto com a incorporadora pelo WhatsApp.')}
         </p>
         <form
-          onSubmit={(e) => { e.preventDefault(); scrollTo('unidades'); }}
+          onSubmit={(e) => { e.preventDefault(); scrollTo('todos'); }}
           className="bg-card border-2 border-ink rounded-card shadow-hard p-4 md:p-5 grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end max-w-[860px]"
         >
           <div className={citySlug ? 'hidden' : 'col-span-2 md:col-span-1'}>
@@ -96,6 +96,32 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
           </div>
         </section>
       )}
+
+      {/* (d) all projects + filters + paging */}
+      <section id="todos" className="mb-14 scroll-mt-6">
+        <h2 className="text-[24px] md:text-[28px] font-bold tracking-head mb-4">
+          {city ? tr(lang, `Todos los proyectos en ${city.name}`, `All developments in ${city.name}`, `Todos os lançamentos em ${city.name}`) : tr(lang, 'Todos los proyectos', 'All developments', 'Todos os lançamentos')}
+        </h2>
+        <div className={`grid grid-cols-2 gap-3 mb-6 ${citySlug ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
+          <Filters f={f} setF={setFilters} cities={CITIES} years={years} hideCity={!!citySlug} steps={steps} currency={currency} />
+        </div>
+        {projects.length === 0 ? (
+          <Empty lang={lang} onReset={() => setFilters({ ...EMPTY_FILTERS, city: citySlug })} />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {pageItems.map((p) => <ProjectCard key={p.id} project={p} />)}
+            </div>
+            {pages > 1 && (
+              <div className="flex items-center justify-center gap-2 mt-6 text-[14px]">
+                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-ink rounded-pill disabled:opacity-30">{tr(lang, 'Anterior', 'Previous', 'Anterior')}</button>
+                <span className="px-3 text-ink/60">{page + 1} / {pages}</span>
+                <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-ink rounded-pill disabled:opacity-30">{tr(lang, 'Siguiente', 'Next', 'Próxima')}</button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       {/* (c) units for sale */}
       <section id="unidades" className="mb-14 scroll-mt-6">
@@ -128,32 +154,6 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
                 <button type="button" onClick={() => setUnitsShown((n) => n + UNITS_PAGE)} className="px-6 py-2.5 border border-ink rounded-pill text-[14px] font-semibold bg-card">
                   {tr(lang, 'Ver más unidades', 'Show more units', 'Ver mais unidades')}
                 </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* (d) all projects + filters + paging */}
-      <section id="todos" className="mb-14 scroll-mt-6">
-        <h2 className="text-[24px] md:text-[28px] font-bold tracking-head mb-4">
-          {city ? tr(lang, `Todos los proyectos en ${city.name}`, `All developments in ${city.name}`, `Todos os lançamentos em ${city.name}`) : tr(lang, 'Todos los proyectos', 'All developments', 'Todos os lançamentos')}
-        </h2>
-        <div className={`grid grid-cols-2 gap-3 mb-6 ${citySlug ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
-          <Filters f={f} setF={setFilters} cities={CITIES} years={years} hideCity={!!citySlug} steps={steps} currency={currency} />
-        </div>
-        {projects.length === 0 ? (
-          <Empty lang={lang} onReset={() => setFilters({ ...EMPTY_FILTERS, city: citySlug })} />
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {pageItems.map((p) => <ProjectCard key={p.id} project={p} />)}
-            </div>
-            {pages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-6 text-[14px]">
-                <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="px-4 py-2 border border-ink rounded-pill disabled:opacity-30">{tr(lang, 'Anterior', 'Previous', 'Anterior')}</button>
-                <span className="px-3 text-ink/60">{page + 1} / {pages}</span>
-                <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="px-4 py-2 border border-ink rounded-pill disabled:opacity-30">{tr(lang, 'Siguiente', 'Next', 'Próxima')}</button>
               </div>
             )}
           </>

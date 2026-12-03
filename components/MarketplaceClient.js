@@ -13,6 +13,7 @@ import { tr, localeFor } from '@/lib/i18n';
 import AuthButton from '@/components/AuthButton';
 import VerifiedTag from '@/components/VerifiedTag';
 import ListingTags from '@/components/devpack/ListingTags';
+import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import { StickyAppBadges } from '@/components/AppBadges';
 import { useSellFlow } from '@/components/SellFlow';
 import { track } from '@/lib/analytics';
@@ -91,6 +92,9 @@ const placeBox = (p) => (p?.bounds ? { n: p.bounds.n + 0.002, s: p.bounds.s - 0.
 
 const SHOW_BARRIO_NAMES = false;
 
+// Type-filter entry that leaves the listings search for the developments section.
+const PROJECTS_TYPE = '__proyectos';
+
 export default function MarketplaceClient({ initialListings = [], initialCount = 0, initialPins = [], totalCount = 0, initialOp = 'all', initialQuery = '', initialType = 'all', initialPlace = '', initialArea = null, zoningOn = false }) {
   const [lang, setLang] = useLang();
   const { openSell } = useSellFlow();
@@ -109,6 +113,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   const placeAreaRef = useRef(null);
   placeAreaRef.current = placeArea;
   const [typeF, setTypeF] = useState(initialType || 'all');
+  const projectsOn = useDevpackVisible();   // "Proyectos en desarrollo" in the Type filter → /proyectos
   const [priceF, setPriceF] = useState('all');
   const [bedF, setBedF] = useState('all');
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
@@ -779,8 +784,9 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
         {['all', 'venta', 'alquiler'].map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={chipCls(filter === f)}>{f === 'all' ? t.all : t[f]}</button>
         ))}
-        <select value={typeF} onChange={(e) => setTypeF(e.target.value)} className={selCls}>
+        <select value={typeF} onChange={(e) => { if (e.target.value === PROJECTS_TYPE) { track('projects_type_filter', { from: 'propiedades' }); window.location.assign('/proyectos'); return; } setTypeF(e.target.value); }} className={selCls}>
           {Object.entries(m.types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {projectsOn && <option value={PROJECTS_TYPE}>{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</option>}
         </select>
         <select value={priceF} onChange={(e) => setPriceF(e.target.value)} className={selCls}>
           {Object.entries(prices).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

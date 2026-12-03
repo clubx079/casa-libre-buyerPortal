@@ -32,7 +32,7 @@ export default function DeveloperPage() {
 
 // ── 1. "Soy desarrollador" form (also used to fix what the team asked to change)
 function RegisterForm({ lang, onDone, existing = null }) {
-  const [f, setF] = useState({ legal: existing?.legal_name || '', brand: existing?.brand || '', ruc: existing?.tax_id || '', website: existing?.website || '', about: existing?.about || '', founded: existing?.founded_year || '' });
+  const [f, setF] = useState({ legal: existing?.legal_name || '', brand: existing?.brand || '', ruc: existing?.tax_id || '', website: existing?.website || '', instagram: existing?.instagram || '', facebook: existing?.facebook || '', about: existing?.about || '', founded: existing?.founded_year || '' });
   const [phones, setPhones] = useState(existing?.sales_whatsapp?.length ? existing.sales_whatsapp : ['']);
   const [logo, setLogo] = useState(existing?.logo_url ? { url: existing.logo_url, file: null } : null);
   const [err, setErr] = useState('');
@@ -101,6 +101,10 @@ function RegisterForm({ lang, onDone, existing = null }) {
         </div>
 
         <div><label className={label}>{tr(lang, 'Sitio web (opcional)', 'Website (optional)', 'Site (opcional)')}</label><input className={input} value={f.website} onChange={set('website')} placeholder="https://" /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className={label}>{tr(lang, 'Instagram (opcional)', 'Instagram (optional)', 'Instagram (opcional)')}</label><input className={input} value={f.instagram} onChange={set('instagram')} placeholder="@tuempresa" /></div>
+          <div><label className={label}>{tr(lang, 'Facebook (opcional)', 'Facebook (optional)', 'Facebook (opcional)')}</label><input className={input} value={f.facebook} onChange={set('facebook')} placeholder="https://facebook.com/…" /></div>
+        </div>
         <div><label className={label}>{tr(lang, 'Descripción breve', 'Short description', 'Descrição breve')}</label><textarea className={`${input} min-h-[96px]`} maxLength={600} value={f.about} onChange={set('about')} placeholder={tr(lang, 'Qué tipo de proyectos hacen y dónde.', 'What kind of projects you build and where.', 'Que tipo de projetos vocês fazem e onde.')} /></div>
 
         {err && <p className="text-[13px] text-[#8a2c22]">{err}</p>}
