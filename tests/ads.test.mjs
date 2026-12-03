@@ -139,3 +139,27 @@ test('buttons go through /api/ads/go (server-side visit count); the real links s
   assert.equal(waOnly.go.site, null);
   assert.ok(waOnly.go.wa);
 });
+
+// ── migration 033: who each view / click was ──
+import { deviceOf, visitorFields } from '../lib/ads/visitor.js';
+
+test('deviceOf reads the device family from the user agent', () => {
+  assert.equal(deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'iPhone');
+  assert.equal(deviceOf('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)'), 'iPad');
+  assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 14; SM-A146M)'), 'Android');
+  assert.equal(deviceOf('okhttp/4.12.0'), 'Android');
+  assert.equal(deviceOf('CasaLibre/1 CFNetwork/1568 Darwin/24.0.0'), 'iPhone');
+  assert.equal(deviceOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), 'Windows');
+  assert.equal(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)'), 'Mac');
+  assert.equal(deviceOf('Mozilla/5.0 (X11; Linux x86_64)'), 'Linux');
+  assert.equal(deviceOf('something'), 'Other');
+  assert.equal(deviceOf(''), null);
+});
+
+test('visitorFields: IP, Cloudflare location, device and the signed-in account', () => {
+  const h = new Headers({ 'cf-connecting-ip': '181.120.5.9', 'cf-ipcountry': 'py', 'cf-ipcity': 'San%20Lorenzo', 'cf-region': 'Central', 'user-agent': 'Mozilla/5.0 (Linux; Android 14)' });
+  const uid = '11111111-2222-4333-8444-555555555555';
+  assert.deepEqual(visitorFields(h, { uid }), { ip: '181.120.5.9', visitor_country: 'PY', visitor_region: 'Central', visitor_city: 'San Lorenzo', user_id: uid, device: 'Android' });
+  const anon = visitorFields(new Headers({ 'x-forwarded-for': '10.0.0.1, 1.1.1.1', 'cf-ipcountry': 'XX' }), { uid: 'not-a-uuid' });
+  assert.deepEqual(anon, { ip: '10.0.0.1', visitor_country: null, visitor_region: null, visitor_city: null, user_id: null, device: null });
+});
