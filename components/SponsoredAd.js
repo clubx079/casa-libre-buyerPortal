@@ -13,8 +13,8 @@ import { useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics';
 
 const UI = {
-  es: { sponsored: 'Publicidad', wa: 'Chatear por WhatsApp' },
-  en: { sponsored: 'Sponsored', wa: 'Chat on WhatsApp' },
+  es: { sponsored: 'Publicidad', wa: 'WhatsApp' },
+  en: { sponsored: 'Sponsored', wa: 'WhatsApp' },
 };
 
 const cache = new Map();   // listing key → Promise<{ sidebar, mobile }>
@@ -35,13 +35,12 @@ function send(ad, kind, listing) {
   fetch('/api/ads/event', { method: 'POST', body, keepalive: true }).catch(() => {});
 }
 
-function WaIcon({ className = 'w-4 h-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z" />
-    </svg>
-  );
-}
+// Same WhatsApp glyph as the contact card's button (components/PropertyContactCard.js).
+const WaGlyph = ({ size = 21 }) => (
+  <svg viewBox="0 0 32 32" fill="currentColor" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+    <path d="M16.04 3C9.02 3 3.32 8.7 3.32 15.72c0 2.24.59 4.43 1.71 6.36L3.2 28.8l6.89-1.8a12.66 12.66 0 0 0 5.95 1.51h.01c7.01 0 12.72-5.7 12.72-12.72 0-3.4-1.32-6.6-3.72-9A12.65 12.65 0 0 0 16.04 3Zm0 23.36h-.01c-1.9 0-3.76-.51-5.38-1.47l-.39-.23-4.09 1.07 1.09-3.98-.25-.41a10.55 10.55 0 0 1-1.62-5.62c0-5.83 4.75-10.57 10.58-10.57 2.83 0 5.48 1.1 7.48 3.1a10.5 10.5 0 0 1 3.1 7.48c0 5.83-4.75 10.57-10.57 10.57Zm5.8-7.92c-.32-.16-1.88-.93-2.17-1.03-.29-.11-.5-.16-.72.16-.21.32-.82 1.03-1 1.24-.19.21-.37.24-.69.08-.32-.16-1.34-.5-2.56-1.58-.95-.85-1.58-1.9-1.77-2.21-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.25 3.44 5.46 4.83.76.33 1.36.53 1.82.67.77.24 1.46.21 2.01.13.61-.09 1.88-.77 2.15-1.51.26-.74.26-1.38.19-1.51-.08-.13-.29-.21-.61-.37Z" />
+  </svg>
+);
 
 function GlobeIcon({ className = 'w-4 h-4' }) {
   return (
@@ -85,7 +84,8 @@ export default function SponsoredAd({ placement = 'sidebar', listing = {}, listi
   // Buttons go through /api/ads/go (counts the visit server-side, then on to WhatsApp / the site).
   const click = (target) => () => { track('ad_clicked', { ...props, target }); };
   const via = (base) => `${base}&${new URLSearchParams({ ref: listing.id || '', c: listing.city || '', b: listing.barrio || '' })}`;
-  const pill = 'flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 rounded-pill border border-ink px-3 py-2.5 text-[13.5px] font-medium no-underline transition-colors';
+  // Same pills as the contact card's Call / Copy number row; WhatsApp in its green.
+  const pill = 'flex-1 min-w-0 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border-[1.5px] border-ink px-3 py-2.5 text-[14px] no-underline transition-colors';
 
   const card = (
     <aside ref={ref} aria-label={`${ui.sponsored} · ${ad.advertiser || t.title}`} className={`rounded-[18px] border-[1.5px] border-ink bg-bone p-4 text-ink ${className}`}>
@@ -93,27 +93,28 @@ export default function SponsoredAd({ placement = 'sidebar', listing = {}, listi
         {ad.logo ? (
           <div className="w-16 h-[46px] shrink-0 rounded-[12px] bg-card border border-ink/12 grid place-items-center p-[5px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ad.logo} alt={ad.advertiser} className="w-full h-full object-contain" />
+            <img src={ad.logo} alt={ad.advertiser} translate="no" className="w-full h-full object-contain" />
           </div>
         ) : null}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <b className="text-[16px] leading-tight">{t.title}</b>
+            <b className="text-[16px] leading-tight" translate="no">{t.title}</b>
             <span className="shrink-0 font-mono text-[9.5px] tracking-[.1em] uppercase text-ink/45 border border-ink/20 rounded-pill px-2 py-[2px]">{ui.sponsored}</span>
           </div>
           {t.label ? <div className="font-mono text-[11.5px] uppercase text-ink/55 mt-0.5">{t.label}</div> : null}
         </div>
       </div>
       {t.body ? <p className="mt-3 mb-0 text-[14px] leading-[1.5] text-ink/70">{t.body}</p> : null}
-      <div className="flex flex-wrap gap-2 mt-3.5">
+      <div className="flex gap-2 mt-3.5">
         {ad.go?.wa ? (
-          <a href={via(ad.go?.wa || ad.wa)} target="_blank" rel="noopener sponsored nofollow" onClick={click('whatsapp')} className={`${pill} bg-[#25D366] border-[#25D366] text-ink font-semibold hover:brightness-95`}>
-            <WaIcon className="w-4 h-4" />{ui.wa}
+          <a href={via(ad.go.wa)} target="_blank" rel="noopener sponsored nofollow" onClick={click('whatsapp')} translate="no"
+            className={`${pill} font-semibold text-white active:translate-x-[1px] active:translate-y-[1px]`} style={{ background: '#25D366' }}>
+            <WaGlyph size={18} />{ui.wa}
           </a>
         ) : null}
         {ad.go?.site ? (
-          <a href={via(ad.go?.site || ad.href)} target="_blank" rel="noopener sponsored nofollow" onClick={click('site')} className={`${pill} text-ink hover:bg-ink hover:text-paper`}>
-            <GlobeIcon className="w-4 h-4" />{t.cta}
+          <a href={via(ad.go.site)} target="_blank" rel="noopener sponsored nofollow" onClick={click('site')} className={`${pill} bg-card font-medium text-ink hover:bg-paper`}>
+            <GlobeIcon className="w-[15px] h-[15px] shrink-0" />{t.cta}
           </a>
         ) : null}
       </div>
