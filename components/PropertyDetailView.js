@@ -405,14 +405,14 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
             so the card can never slide over the ad under it) */}
         <div className="min-[921px]:sticky min-[921px]:top-5">
           <PropertyContactCard sellerName={l.user_published ? l.contact_name : null} sellerPhoto={l.user_published ? l.seller_photo || null : null} sellerProfile={l.user_published ? l.seller_profile || null : null} listing={l} waDigits={waDigits || null} url={url} listingRef={listingRef} trackProps={trackProps} shortCode={l.short_code} />
-          {/* Ad (admin → Ads) — desktop only, under the WhatsApp contact card */}
-          <SponsoredAd placement="sidebar" listing={adListing} listingRef={listingRef} lang={lang} className="mt-4 max-[920px]:hidden" />
           {/* Report + sell + partner funnels — one evenly-spaced column, no divider. */}
           <div className="mt-4 text-center flex flex-col items-center gap-3">
             <NoResponseReport propertyId={l.id} listingRef={listingRef} sellerName={l.contact_name} sellerPhone={l.contact_phone} />
             <button type="button" onClick={openSell} className="font-mono text-[11.5px] text-ink/55 hover:text-ink/80 underline underline-offset-2 decoration-ink/25">{t.sellCta}</button>
             <Link href="/empresas" className="font-mono text-[11.5px] text-ink/55 hover:text-ink/80 underline underline-offset-2 decoration-ink/25">{t.bizLink}</Link>
           </div>
+          {/* Ad (admin → Ads) — desktop only, under the report / sell / company links */}
+          <SponsoredAd placement="sidebar" listing={adListing} listingRef={listingRef} lang={lang} className="mt-5 max-[920px]:hidden" />
         </div>
       </div>
 

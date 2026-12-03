@@ -1,7 +1,7 @@
 'use client';
 // Property-page ad (admin → Ads → Settings decides which ad, where, when). One request per listing
 // page (/api/ads, shared by both placements) picks the ad for each placement:
-//   placement="sidebar"  desktop, under the WhatsApp contact card
+//   placement="sidebar"  desktop, right column under the contact card and its links
 //   placement="mobile"   phones / narrow screens, under the photos
 // Looks like the partner card on /casa-limpia: logo box, name, small mono line, text, and two
 // buttons — "Chatear por WhatsApp" (wa.me with the advertiser's ready message) and "Visitar sitio"
