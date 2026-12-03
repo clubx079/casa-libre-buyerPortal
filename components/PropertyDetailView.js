@@ -14,6 +14,7 @@ import { typeLabel } from '@/lib/propertyType';
 import { track } from '@/lib/analytics';
 import { fmtUsd, fmtPyg, normalizePy, clRef, isUnverified, contactSellerFor, contactShort, unverifiedNote } from '@/lib/ui';
 import PropertyContactCard from '@/components/PropertyContactCard';
+import PartnerAd from '@/components/PartnerAd';
 import NoResponseReport from '@/components/NoResponseReport';
 import { useSellFlow } from '@/components/SellFlow';
 import SaveButton from '@/components/SaveButton';
@@ -313,6 +314,11 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
         ))}
       </section>
 
+      {/* ── PARTNER AD (phones / narrow screens: under the photos; desktop shows it under the contact card) ── */}
+      <div className="hidden max-[920px]:block px-5 md:px-9 pt-4 max-w-[1180px] mx-auto">
+        <PartnerAd placement="mobile" listingRef={listingRef} lang={lang} />
+      </div>
+
       {/* ── LAYOUT ── */}
       <div className="grid gap-9 items-start px-5 md:px-9 pt-7 pb-28 max-w-[1180px] mx-auto [grid-template-columns:minmax(0,1fr)_360px] max-[920px]:grid-cols-1">
         {/* MAIN */}
@@ -398,6 +404,8 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
         {/* CONTACT CARD */}
         <div>
           <PropertyContactCard sellerName={l.user_published ? l.contact_name : null} sellerPhoto={l.user_published ? l.seller_photo || null : null} sellerProfile={l.user_published ? l.seller_profile || null : null} listing={l} waDigits={waDigits || null} url={url} listingRef={listingRef} trackProps={trackProps} shortCode={l.short_code} />
+          {/* Partner ad — desktop only, under the WhatsApp contact card */}
+          <PartnerAd placement="sidebar" listingRef={listingRef} lang={lang} className="mt-4 max-[920px]:hidden" />
           {/* Report + sell + partner funnels — one evenly-spaced column, no divider. */}
           <div className="mt-4 text-center flex flex-col items-center gap-3">
             <NoResponseReport propertyId={l.id} listingRef={listingRef} sellerName={l.contact_name} sellerPhone={l.contact_phone} />
