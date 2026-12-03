@@ -75,6 +75,7 @@ test('pickAd: priority wins, ties rotate but stay stable for a listing', () => {
 test('adHref adds UTM tags, keeps the admin\'s own, refuses bad links', () => {
   assert.equal(adHref({ ...base, advertiser: 'Casa Limpia', link_url: '/casa-limpia' }, 'sidebar'), '/casa-limpia?utm_source=casa-libre&utm_medium=property_ad&utm_campaign=casa_limpia&utm_content=sidebar');
   assert.equal(adHref({ ...base, link_url: 'https://acme.com/p?utm_campaign=mine' }, 'mobile'), 'https://acme.com/p?utm_campaign=mine&utm_source=casa-libre&utm_medium=property_ad&utm_content=mobile');
+  assert.equal(adHref({ ...base, link_url: 'https://acme.com/?utm_source=google&utm_medium=cpc' }, 'sidebar'), 'https://acme.com/?utm_source=casa-libre&utm_medium=property_ad&utm_campaign=acme&utm_content=sidebar');
   assert.equal(adHref({ ...base, link_url: 'javascript:alert(1)' }, 'mobile'), null);
   assert.equal(adHref({ ...base, link_url: '' }, 'mobile'), null);
 });
