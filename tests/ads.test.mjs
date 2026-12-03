@@ -125,7 +125,8 @@ test('CasaLimpia: its 7 cities (any neighbourhood), WhatsApp first, own website 
   assert.equal(p.href.includes('casa-libre.com.py/casa-limpia'), false);
   assert.equal(p.es.cta, 'Visitar sitio');
   assert.equal(p.en.cta, 'Visit website');
-  assert.equal(p.en.label, 'Founding partner · Cleaning');
+  assert.equal(p.es.label, 'Limpieza');
+  assert.equal(p.en.label, 'Cleaning');
 });
 
 test('buttons go through /api/ads/go (server-side visit count); the real links stay on the server side', () => {
