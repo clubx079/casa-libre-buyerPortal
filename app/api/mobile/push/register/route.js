@@ -14,6 +14,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req) {
   const s = getSession();
   const b = await req.json().catch(() => ({}));
+  // the city of the phone's IP (Cloudflare) — buyer notifications fall back to it when the person
+  // has not searched a place yet. Only the server sets it.
+  let ipCity = '';
+  try { ipCity = decodeURIComponent(req.headers.get('cf-ipcity') || '').trim().slice(0, 80); } catch { ipCity = ''; }
+  if (b && typeof b === 'object') b.interests = { ...(b.interests && typeof b.interests === 'object' ? b.interests : {}), ipCity };
   try {
     const r = await registerToken(db, s?.uid || null, b);
     if (r.error) return NextResponse.json(r, { status: 400 });
