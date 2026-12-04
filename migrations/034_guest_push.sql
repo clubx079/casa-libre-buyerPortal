@@ -10,6 +10,8 @@
 alter table public.push_tokens alter column user_id drop not null;
 alter table public.push_tokens add column if not exists install_id text;     -- the app's install id (lib/installPing.js)
 alter table public.push_tokens add column if not exists interests jsonb;     -- { places: [{city, barrio}], saved: [listing id], lang }
+alter table public.push_tokens add column if not exists guest_at timestamptz;  -- first time this phone registered WITHOUT an account
+alter table public.push_tokens add column if not exists linked_at timestamptz; -- when that guest phone was then linked to an account
 create index if not exists push_tokens_guest_idx on public.push_tokens (last_seen_at desc) where enabled and user_id is null;
 
 notify pgrst, 'reload schema';

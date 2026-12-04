@@ -137,13 +137,24 @@ test('guest: a phone with nobody signed in is kept without an account, with what
 test('guest → sign in links the same phone to the account; sign out → guest again', async () => {
   const db = createStore(SCHEMA);
   await registerToken(db, null, { token: T1, platform: 'android' });
+  const guestAt = db.tables.push_tokens[0].guest_at;
+  assert.ok(guestAt, 'guest_at set when the phone first registers without an account');
+  assert.equal(db.tables.push_tokens[0].linked_at, null);
+  await registerToken(db, null, { token: T1, platform: 'android' });   // next launch, still a guest
+  assert.equal(db.tables.push_tokens[0].guest_at, guestAt, 'guest_at is the FIRST time');
   await registerToken(db, U1, { token: T1, platform: 'android' });
   assert.equal(db.tables.push_tokens.length, 1);
   assert.equal(db.tables.push_tokens[0].user_id, U1);
+  assert.ok(db.tables.push_tokens[0].linked_at, 'guest → account is recorded');
+  assert.equal(db.tables.push_tokens[0].guest_at, guestAt, 'and the guest date is kept');
+  const linkedAt = db.tables.push_tokens[0].linked_at;
+  await registerToken(db, U1, { token: T1, platform: 'android' });     // next launch signed in
+  assert.equal(db.tables.push_tokens[0].linked_at, linkedAt);
   await unregisterToken(db, T1);                       // sign-out
   await registerToken(db, null, { token: T1, platform: 'android' });
   assert.equal(db.tables.push_tokens[0].user_id, null);
   assert.equal(db.tables.push_tokens[0].enabled, true);
+  assert.equal(db.tables.push_tokens[0].linked_at, null, 'a guest again → waits for the next link');
 });
 
 test('guest call never takes a phone away from an account it is still linked to', async () => {
@@ -152,6 +163,8 @@ test('guest call never takes a phone away from an account it is still linked to'
   const r = await registerToken(db, null, { token: T1, platform: 'ios', interests: { places: [{ city: 'Asunción', barrio: 'Villa Morra' }] } });
   assert.equal(r.guest, false);
   assert.equal(db.tables.push_tokens[0].user_id, U1);
+  assert.equal(db.tables.push_tokens[0].guest_at, undefined, 'a phone signed in from the start was never a guest');
+  assert.equal(db.tables.push_tokens[0].linked_at, undefined);
   assert.deepEqual(db.tables.push_tokens[0].interests.places, [{ city: 'Asunción', barrio: 'Villa Morra' }]);
 });
 
