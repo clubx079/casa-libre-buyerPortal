@@ -6,8 +6,12 @@
 // Looks like the partner card on /casa-limpia: logo box, name, small mono line, text, and two
 // buttons — "Chatear por WhatsApp" (wa.me with the advertiser's ready message) and "Visitar sitio"
 // (their website, with our UTM tags). Users go straight to the advertiser, never to a page of ours.
-// Counts: views via /api/ads/event, button clicks via the /api/ads/go redirect (ad_events,
-// admin → Ads → Performance), plus PostHog ad_viewed / ad_clicked.
+// The property page picks the ads on the server and passes them in (`initial`), so the card is in
+// the page HTML; without `initial` the card fetches /api/ads itself.
+// "Visitar sitio" is a plain followed (dofollow) link straight to the advertiser's site + UTM tags
+// (CasaLimpia asked for a dofollow link, 2026-12-03) — its click is counted with a beacon to
+// /api/ads/event (target 'site'). WhatsApp still goes through the /api/ads/go counting redirect.
+// All counts land in ad_events (admin → Ads → Performance), plus PostHog ad_viewed / ad_clicked.
 // A view is counted once per page when half the card is on screen (the hidden copy never is).
 import { useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics';
@@ -27,8 +31,8 @@ function adsFor(listing) {
   return cache.get(key);
 }
 
-function send(ad, kind, listing) {
-  const body = JSON.stringify({ adId: ad.id, kind, placement: ad.placement, ref: listing.id || null, city: listing.city || null, barrio: listing.barrio || null });
+function send(ad, kind, listing, target) {
+  const body = JSON.stringify({ adId: ad.id, kind, ...(target ? { target } : {}), placement: ad.placement, ref: listing.id || null, city: listing.city || null, barrio: listing.barrio || null });
   try {
     if (navigator.sendBeacon && navigator.sendBeacon('/api/ads/event', new Blob([body], { type: 'text/plain' }))) return;
   } catch { /* fall through */ }
@@ -50,17 +54,20 @@ function GlobeIcon({ className = 'w-4 h-4' }) {
   );
 }
 
-export default function SponsoredAd({ placement = 'sidebar', listing = {}, listingRef = null, lang = 'es', className = '', wrapClassName = '' }) {
-  const [ad, setAd] = useState(null);
+export default function SponsoredAd({ placement = 'sidebar', initial, listing = {}, listingRef = null, lang = 'es', className = '', wrapClassName = '' }) {
+  // initial: the server's pick for this placement (an ad or null); undefined → fetch it here.
+  const [fetched, setFetched] = useState(null);
+  const ad = initial !== undefined ? initial : fetched;
   const ref = useRef(null);
   const props = ad && { ad_id: ad.id, advertiser: ad.advertiser, placement, ref: listingRef || undefined, city: listing.city || undefined, barrio: listing.barrio || undefined };
 
   useEffect(() => {
+    if (initial !== undefined) return undefined;
     let alive = true;
-    adsFor(listing).then((ads) => { if (alive) setAd(ads[placement] || null); });
+    adsFor(listing).then((ads) => { if (alive) setFetched(ads[placement] || null); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listing.id, listing.city, listing.barrio, placement]);
+  }, [initial === undefined, listing.id, listing.city, listing.barrio, placement]);
 
   useEffect(() => {
     if (!ad || !ref.current || typeof IntersectionObserver === 'undefined') return undefined;
@@ -81,8 +88,11 @@ export default function SponsoredAd({ placement = 'sidebar', listing = {}, listi
   const code = lang === 'es' || lang === 'pt' ? 'es' : 'en';
   const t = ad[code] || ad.es;
   const ui = UI[code];
-  // Buttons go through /api/ads/go (counts the visit server-side, then on to WhatsApp / the site).
+  // WhatsApp goes through /api/ads/go (counts the visit server-side, then on to wa.me).
   const click = (target) => () => { track('ad_clicked', { ...props, target }); };
+  // Website: direct followed link; the click (left or middle button) is counted with a beacon.
+  const siteClick = () => { track('ad_clicked', { ...props, target: 'site' }); send(ad, 'click', listing, 'site'); };
+  const siteAux = (e) => { if (e.button === 1) siteClick(); };
   const via = (base) => `${base}&${new URLSearchParams({ ref: listing.id || '', c: listing.city || '', b: listing.barrio || '' })}`;
   // Same pills as the contact card's Call / Copy number row; WhatsApp in its green.
   const pill = 'flex-1 min-w-0 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border-[1.5px] border-ink px-3 py-2.5 text-[14px] no-underline transition-colors';
@@ -112,8 +122,8 @@ export default function SponsoredAd({ placement = 'sidebar', listing = {}, listi
             <WaGlyph size={18} />{ui.wa}
           </a>
         ) : null}
-        {ad.go?.site ? (
-          <a href={via(ad.go.site)} target="_blank" rel="noopener sponsored nofollow" onClick={click('site')} className={`${pill} bg-card font-medium text-ink hover:bg-paper`}>
+        {ad.href ? (
+          <a href={ad.href} target="_blank" rel="noopener" onClick={siteClick} onAuxClick={siteAux} className={`${pill} bg-card font-medium text-ink hover:bg-paper`}>
             <GlobeIcon className="w-[15px] h-[15px] shrink-0" />{t.cta}
           </a>
         ) : null}

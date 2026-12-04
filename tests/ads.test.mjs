@@ -1,7 +1,8 @@
 // Property-page ads: which ad shows on which listing, when (lib/ads/core.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { norm, localParts, inHours, inDates, onDay, areaMatches, adCheck, pickAd, adHref, waHref, publicAd, FALLBACK_ADS, CASA_LIMPIA_CITIES, isUuid } from '../lib/ads/core.js';
+import { norm, localParts, inHours, inDates, onDay, areaMatches, adCheck, pickAd, adHref, waHref, publicAd, adsForListing, FALLBACK_ADS, CASA_LIMPIA_CITIES, isUuid } from '../lib/ads/core.js';
+import { readFileSync } from 'node:fs';
 
 const TZ = 'America/Asuncion';
 // Wednesday 2026-12-02 15:30 in Asunción (UTC-3) = 18:30 UTC
@@ -142,6 +143,29 @@ test('buttons go through /api/ads/go (server-side visit count); the real links s
 
 // ── migration 033: who each view / click was ──
 import { deviceOf, visitorFields } from '../lib/ads/visitor.js';
+
+test('adsForListing: both placements at once (server render + /api/ads use the same pick)', () => {
+  const ad = { ...FALLBACK_ADS.py[0], id: '6b1f5f2e-8c0e-4a51-9a2e-ca5a11a0c001' };
+  const out = adsForListing([ad], { id: 'p1', city: 'Luque', barrio: '' }, { now: WED_1530, tz: TZ });
+  assert.deepEqual(Object.keys(out).sort(), ['mobile', 'sidebar']);
+  assert.equal(out.sidebar.placement, 'sidebar');
+  assert.match(out.mobile.href, /utm_content=mobile/);
+  assert.deepEqual(adsForListing([ad], { id: 'p1', city: 'Encarnación' }, { now: WED_1530, tz: TZ }), { sidebar: null, mobile: null });
+  assert.deepEqual(adsForListing(null, {}, { now: WED_1530, tz: TZ }), { sidebar: null, mobile: null });
+});
+
+test('website button is a direct followed (dofollow) link with UTM; click counted by beacon; WhatsApp keeps the redirect', () => {
+  const src = readFileSync(new URL('../components/SponsoredAd.js', import.meta.url), 'utf8');
+  const site = src.match(/<a href=\{ad\.href\}[^>]*>/);
+  assert.ok(site, 'site button links straight to ad.href');
+  assert.match(site[0], /rel="noopener"/);
+  assert.doesNotMatch(site[0], /nofollow|sponsored|ugc/);
+  assert.match(site[0], /onClick=\{siteClick\}/);
+  assert.match(src, /send\(ad, 'click', listing, 'site'\)/);
+  assert.match(src, /href=\{via\(ad\.go\.wa\)\}[^>]*rel="noopener sponsored nofollow"/);
+  const page = readFileSync(new URL('../app/propiedad/[slug]/page.js', import.meta.url), 'utf8');
+  assert.match(page, /<PropertyDetailView l=\{l\} url=\{url\} ads=\{ads\} \/>/);
+});
 
 test('deviceOf reads the device family from the user agent', () => {
   assert.equal(deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'iPhone');
