@@ -108,3 +108,55 @@ test('runBuyerPushes end to end: guest phone pushed once, second run same day se
   const r2 = await runBuyerPushes(db, send, { now: new Date(NOW.getTime() + H), countryCode: 'py' });
   assert.equal(r2.sent, 0);
 });
+
+// ---- admin settings (push_settings, lib/pushCatalog.js) ----
+import { mergeSettings, cleanSettingsPatch, fill } from '../lib/pushCatalog.js';
+
+test('settings: a kind switched off is skipped, the next one is used', () => {
+  const settings = mergeSettings([{ kind: 'buyer_home_of_day', enabled: false }]);
+  const out = planBuyerPushes({ phones: [{ token: tok('s1'), interests: { ipCity: 'Asunción' }, last_seen_at: ago(H) }], listings: [L(1), L(2), L(3), L(4), L(5)], now: NOW, settings });
+  assert.equal(out[0].kind, 'buyer_market_fact');
+});
+
+test('settings: buyer notifications off → nothing', () => {
+  const settings = mergeSettings([{ kind: 'buyer', enabled: false }]);
+  assert.equal(planBuyerPushes({ phones: [{ token: tok('s2'), interests: { ipCity: 'Asunción' } }], listings: [L(1)], now: NOW, settings }).length, 0);
+});
+
+test('settings: 2 a day allowed → a second one, after the gap only', () => {
+  const settings = mergeSettings([{ kind: 'buyer', config: { maxPerDay: 2, minGapHours: 3 } }]);
+  const phones = [{ token: tok('s3'), interests: { ipCity: 'Asunción' }, last_seen_at: ago(H) }];
+  const recent = [{ token: tok('s3'), kind: 'contact', status: 'ok', created_at: ago(2 * H) }];
+  assert.equal(planBuyerPushes({ phones, listings: [L(1)], history: recent, now: NOW, settings }).length, 0, 'gap not reached');
+  const older = [{ token: tok('s3'), kind: 'contact', status: 'ok', created_at: ago(3.5 * H) }];
+  const [m] = planBuyerPushes({ phones, listings: [L(1)], history: older, now: NOW, settings });
+  assert.equal(m.seq, 2);
+});
+
+test('settings: own Spanish text with placeholders; English phones keep the built-in text', () => {
+  const settings = mergeSettings([{ kind: 'buyer_home_of_day', title: 'Hoy en {city}', body: '{type} a {price}' }]);
+  const [es] = planBuyerPushes({ phones: [{ token: tok('s4'), interests: { ipCity: 'Asunción' }, last_seen_at: ago(H) }], listings: [L(1)], now: NOW, settings });
+  assert.equal(es.title, 'Hoy en Asunción');
+  assert.match(es.body, /^Departamento a US\$ 600\/mes$/);
+  const [en] = planBuyerPushes({ phones: [{ token: tok('s5'), interests: { ipCity: 'Asunción', lang: 'en' }, last_seen_at: ago(H) }], listings: [L(1)], now: NOW, settings });
+  assert.match(en.title, /Home of the day/);
+});
+
+test('cleanSettingsPatch: unknown placeholder, limits, hours order', () => {
+  assert.equal(cleanSettingsPatch('views', { title: 'Hola {nombre}' }).ok, false);
+  assert.equal(cleanSettingsPatch('views', { title: '{listing}: {n} visitas' }).ok, true);
+  assert.equal(cleanSettingsPatch('buyer', { config: { maxPerDay: 9 } }).ok, false);
+  assert.equal(cleanSettingsPatch('buyer', { config: { hourFrom: 15, hourTo: 12 } }).ok, false);
+  assert.deepEqual(cleanSettingsPatch('drafts', { enabled: false, config: { minDays: 2, maxDays: 5 } }), { ok: true, row: { kind: 'drafts', enabled: false, config: { minDays: 2, maxDays: 5 } } });
+  assert.equal(cleanSettingsPatch('nope', {}).ok, false);
+  assert.equal(fill('{listing} ya pasó las {n} visitas', { listing: 'Casa · Luque', n: '1.000' }), 'Casa · Luque ya pasó las 1.000 visitas');
+});
+
+test('runBuyerPushes respects the saved send hours', async () => {
+  const db = createStore({ unique: { push_log: ['dedupe_key'] }, defaults: { push_tokens: { enabled: true } } });
+  db.seed('push_settings', [{ kind: 'buyer', enabled: true, config: { hourFrom: 12, hourTo: 18 } }]);
+  db.seed('push_tokens', [{ token: tok('s6'), user_id: null, enabled: true, interests: { ipCity: 'Asunción' }, last_seen_at: ago(H) }]);
+  db.seed('properties', [L(1, { admin_status: 'active' })]);
+  const r = await runBuyerPushes(db, async () => ({ sent: 1 }), { now: NOW, countryCode: 'py' });   // 11:00 local
+  assert.equal(r.skipped, 'outside_hours');
+});
