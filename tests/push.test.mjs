@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from './support/fakePostgrest.mjs';
-import { registerToken, unregisterToken, sendPush, getPrefs, setPrefs, isExpoToken, cleanData, EXPO_PUSH_URL } from '../lib/push.js';
+import { registerToken, unregisterToken, sendPush, getPrefs, setPrefs, isExpoToken, cleanData, cleanInterests, EXPO_PUSH_URL } from '../lib/push.js';
 
 const SCHEMA = { unique: { push_tokens: ['token'], push_log: ['dedupe_key'], notification_prefs: ['user_id'] }, defaults: { push_tokens: { enabled: true } } };
 const U1 = '11111111-1111-4111-8111-111111111111';
@@ -42,7 +42,6 @@ test('register creates a row, re-register moves the phone to the new user and re
 
 test('register rejects bad input', async () => {
   const db = createStore(SCHEMA);
-  assert.equal((await registerToken(db, null, { token: T1, platform: 'ios' })).error, 'unauthorized');
   assert.equal((await registerToken(db, U1, { token: 'x', platform: 'ios' })).error, 'invalid_token');
   assert.equal((await registerToken(db, U1, { token: T1, platform: 'web' })).error, 'invalid_platform');
 });
@@ -121,4 +120,44 @@ test('cleanData only forwards in-app paths', () => {
   assert.deepEqual(cleanData({ url: '/(tabs)/saved' }), { url: '/(tabs)/saved' });
   assert.deepEqual(cleanData({ url: 'https://evil.com' }), {});
   assert.deepEqual(cleanData({ url: '/x?y=<script>' }), {});
+});
+
+// Guest phones (migration 034): the app registers even when nobody is signed in.
+test('guest: a phone with nobody signed in is kept without an account, with what it looks at', async () => {
+  const db = createStore(SCHEMA);
+  const r = await registerToken(db, null, { token: T1, platform: 'ios', installId: 'inst-1', interests: { places: [{ city: 'Luque', barrio: '' }, { city: '', barrio: '' }], saved: ['33333333-3333-4333-8333-333333333333', 'nope'], lang: 'es' } });
+  assert.deepEqual(r, { ok: true, guest: true });
+  const row = db.tables.push_tokens[0];
+  assert.equal(row.user_id, null);
+  assert.equal(row.enabled, true);
+  assert.equal(row.install_id, 'inst-1');
+  assert.deepEqual(row.interests, { places: [{ city: 'Luque', barrio: '' }], saved: ['33333333-3333-4333-8333-333333333333'], lang: 'es' });
+});
+
+test('guest → sign in links the same phone to the account; sign out → guest again', async () => {
+  const db = createStore(SCHEMA);
+  await registerToken(db, null, { token: T1, platform: 'android' });
+  await registerToken(db, U1, { token: T1, platform: 'android' });
+  assert.equal(db.tables.push_tokens.length, 1);
+  assert.equal(db.tables.push_tokens[0].user_id, U1);
+  await unregisterToken(db, T1);                       // sign-out
+  await registerToken(db, null, { token: T1, platform: 'android' });
+  assert.equal(db.tables.push_tokens[0].user_id, null);
+  assert.equal(db.tables.push_tokens[0].enabled, true);
+});
+
+test('guest call never takes a phone away from an account it is still linked to', async () => {
+  const db = createStore(SCHEMA);
+  await registerToken(db, U1, { token: T1, platform: 'ios' });
+  const r = await registerToken(db, null, { token: T1, platform: 'ios', interests: { places: [{ city: 'Asunción', barrio: 'Villa Morra' }] } });
+  assert.equal(r.guest, false);
+  assert.equal(db.tables.push_tokens[0].user_id, U1);
+  assert.deepEqual(db.tables.push_tokens[0].interests.places, [{ city: 'Asunción', barrio: 'Villa Morra' }]);
+});
+
+test('cleanInterests caps and cleans', () => {
+  assert.equal(cleanInterests(null), null);
+  const many = Array.from({ length: 30 }, (_, i) => ({ city: `C${i}`, barrio: '' }));
+  assert.equal(cleanInterests({ places: many }).places.length, 10);
+  assert.deepEqual(cleanInterests({ places: [{ city: '  San   Lorenzo ' }], lang: 'xx' }), { places: [{ city: 'San Lorenzo', barrio: '' }], saved: [] });
 });
