@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { findEmailLink, mailtoHref, withCampaignUtm, mailtoPage } from '../lib/emailLinks.js';
+import { findEmailLink, mailtoHref, withCampaignUtm, composeTarget } from '../lib/emailLinks.js';
 
 test('only known campaign links resolve (no open redirect)', () => {
   assert.equal(findEmailLink('casa_limpia_partner', 'contact').def.kind, 'mailto');
@@ -16,10 +16,18 @@ test('only known campaign links resolve (no open redirect)', () => {
 test('contact → ready email to info@ with the subject', () => {
   const { def } = findEmailLink('casa_limpia_partner', 'contact');
   assert.equal(mailtoHref(def), 'mailto:info@casa-libre.com?subject=Quiero%20anunciar%20en%20Casa-Libre');
-  const page = mailtoPage(def);
-  assert.match(page, /http-equiv="refresh" content="0;url=mailto:info@casa-libre\.com/);
-  assert.match(page, /info@casa-libre\.com/);
-  assert.match(page, /noindex/);
+});
+
+test('contact goes straight to a new email: phone → mail app, computer → Gmail / Outlook / mailto', () => {
+  const { def } = findEmailLink('casa_limpia_partner', 'contact');
+  const PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131';
+  const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148';
+  assert.equal(composeTarget(def, { provider: 'gmail', ua: PC }), 'https://mail.google.com/mail/?view=cm&fs=1&to=info%40casa-libre.com&su=Quiero%20anunciar%20en%20Casa-Libre');
+  assert.match(composeTarget(def, { provider: 'outlook', ua: PC }), /^https:\/\/outlook\.live\.com\/mail\/0\/deeplink\/compose\?to=info%40casa-libre\.com&subject=/);
+  assert.match(composeTarget(def, { provider: 'o365', ua: PC }), /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?to=/);
+  assert.equal(composeTarget(def, { provider: 'gmail', ua: PHONE }), mailtoHref(def));
+  assert.equal(composeTarget(def, { provider: '', ua: PC }), mailtoHref(def));
+  assert.equal(composeTarget(def, { provider: 'evil', ua: PC }), mailtoHref(def));
 });
 
 test('advertiser link gets Roland\'s UTM tags', () => {

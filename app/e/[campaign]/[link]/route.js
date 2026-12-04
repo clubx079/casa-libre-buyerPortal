@@ -1,8 +1,7 @@
 // /e/<campaign>/<link> — a tracked link in a Casa-Libre email campaign (lib/emailLinks.js).
 // Counts the click on our server (link previewers / bots are not counted), then:
-//   mailto link → a tiny page that opens the person's email app with a ready message to us
-//                 (a plain 302 to mailto: leaves an empty tab in webmail), with the address
-//                 shown as a fallback
+//   mailto link → straight to a new email to us: the mail app on phones, Gmail / Outlook's
+//                 "new message" on computers (?m= set per recipient), else mailto:
 //   ad link     → also a click on the advertiser's ad (ad_events placement 'email', target
 //                 'site'), then 302 to their website with the campaign's UTM tags
 // PostHog event: email_link_click { campaign, link, site_country } — the admin's Email
@@ -11,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { COUNTRY_CODE } from '@/lib/country';
 import { getActiveAds } from '@/lib/ads/data';
 import { countAdEvent, isBot } from '@/lib/ads/count';
-import { findEmailLink, mailtoPage, withCampaignUtm } from '@/lib/emailLinks';
+import { findEmailLink, composeTarget, withCampaignUtm } from '@/lib/emailLinks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,8 +39,10 @@ export async function GET(req, { params }) {
   const { campaign, link, def, utm } = found;
 
   if (def.kind === 'mailto') {
-    await recordClick(req, { campaign, link });
-    return new NextResponse(mailtoPage(def), { status: 200, headers: { ...NO_STORE, 'Content-Type': 'text/html; charset=utf-8' } });
+    // straight on to a new email (mail app on phones, Gmail / Outlook on computers) — no page
+    const provider = String(req.nextUrl.searchParams.get('m') || '').toLowerCase();
+    await recordClick(req, { campaign, link, provider: provider || null });
+    return NextResponse.redirect(new URL(composeTarget(def, { provider, ua: req.headers.get('user-agent') || '' })), { status: 302, headers: NO_STORE });
   }
 
   // advertiser link: their current website from the ad row (falls back to the fixed address)
