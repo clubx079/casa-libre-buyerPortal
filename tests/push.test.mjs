@@ -174,3 +174,46 @@ test('cleanInterests caps and cleans', () => {
   assert.equal(cleanInterests({ places: many }).places.length, 10);
   assert.deepEqual(cleanInterests({ places: [{ city: '  San   Lorenzo ' }], lang: 'xx' }), { places: [{ city: 'San Lorenzo', barrio: '' }], saved: [] });
 });
+
+test('checkReceipts: failed receipts mark the log row, dead phones are switched off, fresh/old sends are left alone', async () => {
+  const { checkReceipts } = await import('../lib/push.js');
+  const db = createStore(SCHEMA);
+  const at = new Date('2026-12-05T20:00:00Z');
+  const ago = (min) => new Date(at.getTime() - min * 60e3).toISOString();
+  db.seed('push_tokens', [{ token: T1, enabled: true }, { token: T2, enabled: true }, { token: T3, enabled: true }]);
+  db.seed('push_log', [
+    { id: 'l1', token: T1, ticket_id: 'k1', status: 'ok', created_at: ago(60) },          // delivered
+    { id: 'l2', token: T2, ticket_id: 'k2', status: 'ok', created_at: ago(120) },         // phone gone
+    { id: 'l3', token: T3, ticket_id: 'k3', status: 'ok', created_at: ago(5) },           // too fresh: receipt not ready
+    { id: 'l4', token: T3, ticket_id: 'k4', status: 'ok', created_at: ago(26 * 60) },     // older than 24 h
+    { id: 'l5', token: T3, ticket_id: 'k5', status: 'ok', created_at: ago(90) },          // other failure
+  ]);
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    asked.push(...JSON.parse(init.body).ids);
+    return { ok: true, status: 200, json: async () => ({ data: {
+      k1: { status: 'ok' },
+      k2: { status: 'error', message: 'not registered', details: { error: 'DeviceNotRegistered' } },
+      k5: { status: 'error', message: 'too big', details: { error: 'MessageTooBig' } },
+    } }) };
+  };
+  const r = await checkReceipts(db, { fetchImpl, at, accessToken: null });
+  assert.deepEqual(asked.sort(), ['k1', 'k2', 'k5']);
+  assert.equal(r.checked, 3);
+  assert.equal(r.delivered, 1);
+  assert.equal(r.failed, 2);
+  assert.equal(r.disabledTokens, 1);
+  const log = Object.fromEntries(db.tables.push_log.map((x) => [x.id, x]));
+  assert.equal(log.l1.status, 'ok');
+  assert.equal(log.l2.status, 'error');
+  assert.equal(log.l2.error, 'DeviceNotRegistered');
+  assert.equal(log.l5.error, 'MessageTooBig');
+  const tok = Object.fromEntries(db.tables.push_tokens.map((x) => [x.token, x]));
+  assert.equal(tok[T2].enabled, false);
+  assert.equal(tok[T1].enabled, true);
+  assert.equal(tok[T3].enabled, true);
+  // second run: the failed rows are no longer 'ok' → not asked again
+  asked.length = 0;
+  await checkReceipts(db, { fetchImpl, at, accessToken: null });
+  assert.deepEqual(asked, ['k1']);
+});
