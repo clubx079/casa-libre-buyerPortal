@@ -6,11 +6,14 @@
 //   · the email already has a verified account → 'login'  (code signs them in)
 //   · no account yet, or an unverified one     → 'signup' (code creates it)
 // Either way the reply is the same shape, so the app shows one screen.
+// intent 'signin' (the app's "Sign in" screen, lib/signinHint.js): no account → nothing is sent
+// or created; 404 { error: 'no_account', hint } so the app offers "Create account" instead.
 import { NextResponse } from 'next/server';
 import { findUserByEmail, upsertUnverifiedUser } from '@/lib/users';
 import { saveOtp } from '@/lib/otp';
 import { sendOtpEmail } from '@/lib/email';
 import { isReviewEmail } from '@/lib/reviewLogin';
+import { wantsSignIn, maskEmail } from '@/lib/signinHint';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,6 +28,7 @@ export async function POST(req) {
 
   const existing = await findUserByEmail(email).catch(() => null);
   const mode = existing && existing.verified ? 'login' : 'signup';
+  if (mode === 'signup' && wantsSignIn(body)) return NextResponse.json({ error: 'no_account', hint: maskEmail(email) }, { status: 404 });
 
   // App-store review account (lib/reviewLogin.js): nothing to email — its code is fixed.
   if (isReviewEmail(email)) {

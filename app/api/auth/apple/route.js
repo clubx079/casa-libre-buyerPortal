@@ -2,9 +2,13 @@
 // the iOS app. The token is checked against Apple's keys (lib/appleSignIn.js), the
 // user is found or created by the email in it, and the cl_session cookie is set on
 // this response (it lands in the app's own cookie jar, like /api/auth/code/verify).
+// intent 'signin' (the app's "Sign in" screen): no account with this Apple email → nothing is
+// created; 404 { error: 'no_account', hint }. The app then sends the SAME token again without
+// the intent when the person taps "Create account" (Apple only gives the name the first time).
 import { NextResponse } from 'next/server';
 import { verifyAppleIdToken, appleFullName } from '@/lib/appleSignIn';
-import { findOrCreateAppleUser, publicUser } from '@/lib/users';
+import { findOrCreateAppleUser, findUserByEmail, publicUser } from '@/lib/users';
+import { wantsSignIn, maskEmail } from '@/lib/signinHint';
 import { setSessionCookie } from '@/lib/auth';
 import { getClientIP } from '@/lib/ip';
 import { sendWelcomeEmail } from '@/lib/email';
@@ -29,6 +33,10 @@ export async function POST(req) {
   }
 
   const fullName = appleFullName(body.fullName);
+  if (wantsSignIn(body)) {
+    const found = await findUserByEmail(apple.email).catch(() => null);
+    if (!found?.verified) return NextResponse.json({ error: 'no_account', hint: maskEmail(apple.email) }, { status: 404 });
+  }
   let user;
   try {
     user = await findOrCreateAppleUser({ email: apple.email, fullName, ip: getClientIP(req) });

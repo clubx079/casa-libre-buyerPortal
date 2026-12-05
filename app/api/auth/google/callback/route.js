@@ -2,7 +2,8 @@
 // by email, sets the cl_session cookie, and redirects to the account dashboard.
 import { NextResponse } from 'next/server';
 import { safeReturnPath } from '@/lib/returnPath';
-import { findOrCreateGoogleUser } from '@/lib/users';
+import { findOrCreateGoogleUser, findUserByEmail } from '@/lib/users';
+import { maskEmail } from '@/lib/signinHint';
 import { makeToken, COOKIE_NAME } from '@/lib/auth';
 import { recordSignup, FIRST_TOUCH } from '@/lib/signupAttribution';
 import { getClientIP } from '@/lib/ip';
@@ -52,6 +53,16 @@ export async function GET(req) {
     if (!g.email) throw new Error('no_email');
 
     const fullName = g.name || [g.given_name, g.family_name].filter(Boolean).join(' ') || null;
+    // The app's "Sign in" screen (state 'ms|…'): no account with this Google email → create
+    // nothing; back to the app with error=no_account so it offers "Create account".
+    if (typeof state === 'string' && state.startsWith('ms|')) {
+      const target = decodeURIComponent(state.slice(3));
+      const found = await findUserByEmail(g.email).catch(() => null);
+      if (!found?.verified && /^(casalibre:\/\/|exp(\+[a-z0-9-]+)?:\/\/)/i.test(target)) {
+        const sep = target.includes('?') ? '&' : '?';
+        return NextResponse.redirect(`${target}${sep}error=no_account&hint=${encodeURIComponent(maskEmail(g.email))}`);
+      }
+    }
     let user = await findOrCreateGoogleUser({ email: g.email, googleId: g.id, fullName, ip: getClientIP(req) });
     // Coming back to the sell wizard (?sell=resume, /publicar, a draft link) = the sell funnel
     // → seller (lib/userType.js); a new account keeps _isNew, an existing one only fills an
@@ -65,8 +76,8 @@ export async function GET(req) {
     // The app's own network jar can't see the in-app browser's cookie, so instead of
     // setting a cookie here we pass the token and the app exchanges it for the cookie
     // (POST /api/auth/mobile-exchange). state = 'm|<encoded casalibre:// return url>'.
-    if (typeof state === 'string' && state.startsWith('m|')) {
-      const target = decodeURIComponent(state.slice(2));
+    if (typeof state === 'string' && (state.startsWith('m|') || state.startsWith('ms|'))) {
+      const target = decodeURIComponent(state.slice(state.indexOf('|') + 1));
       if (/^(casalibre:\/\/|exp(\+[a-z0-9-]+)?:\/\/)/i.test(target)) {
         if (user._isNew) await sendWelcomeEmail(g.email, fullName).catch(() => {});
         const sep = target.includes('?') ? '&' : '?';

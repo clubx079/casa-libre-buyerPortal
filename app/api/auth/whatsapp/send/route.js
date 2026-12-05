@@ -4,6 +4,8 @@
 // code will do —
 //   · the number is already proven on an account → 'login'
 //   · otherwise                                   → 'signup' (step 2 also asks name + email)
+// intent 'signin' (the app's "Sign in" screen): no account with this proven number → no code is
+// sent; 404 { error: 'no_account', hint } (the app offers email sign-in or "Create account").
 // Relay creates, sends and checks the code; we only keep its otp_id (otp_codes row,
 // identifier "wa:+595…") plus our usual cooldown / hourly limit.
 import { NextResponse } from 'next/server';
@@ -12,6 +14,7 @@ import { toE164 } from '@/lib/whatsappPhone';
 import { relayConfigured, relayTestMode, sendWhatsAppCode } from '@/lib/relay';
 import { rateCheck, saveRelayOtp } from '@/lib/otp';
 import { findUserByVerifiedPhone } from '@/lib/users';
+import { wantsSignIn, maskPhone } from '@/lib/signinHint';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,6 +29,7 @@ export async function POST(req) {
   try { existing = await findUserByVerifiedPhone(phone); }
   catch { return NextResponse.json({ error: 'not_set_up' }, { status: 503 }); } // migration 016 missing
   const mode = existing ? 'login' : 'signup';
+  if (mode === 'signup' && wantsSignIn(body)) return NextResponse.json({ error: 'no_account', hint: maskPhone(phone), phone }, { status: 404 });
 
   const ident = `wa:${phone}`;
   const lim = await rateCheck(ident, 'whatsapp').catch(() => ({ ok: false, error: 'otp_store_error' }));

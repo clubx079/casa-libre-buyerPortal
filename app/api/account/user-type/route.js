@@ -17,7 +17,7 @@ import { setUserType } from '@/lib/userTypeStore';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SOURCES = new Set(['signup_choice', 'login_choice', 'app_sell']);
+const SOURCES = new Set(['signup_choice', 'login_choice', 'app_sell', 'app_card']);   // app_card: the app's one-time card for signed-in people
 const fail = (error, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
 export async function GET() {
