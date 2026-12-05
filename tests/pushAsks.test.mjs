@@ -29,3 +29,25 @@ test('phone-settings off / on are kept', () => {
   assert.deepEqual([askRow({ outcome: 'quiet_on', plan: 'quiet' }).row.outcome, askRow({ outcome: 'quiet_on', plan: 'quiet' }).row.plan], ['quiet_on', 'quiet']);
   assert.equal(askRow({ outcome: 'os_on' }).row.outcome, 'os_on');
 });
+
+test('off_reason (owner 2026-12-06): reason in plan + a Feedback row with the same time', async () => {
+  const { OFF_REASONS } = await import('../lib/pushAsks.js');
+  const rows = { push_ask_events: [], feedback: [] };
+  const db = { insert: async (t, r) => { rows[t].push(...r); } };
+  const now = new Date('2026-12-06T12:00:00Z');
+  const s = { uid: '0b3c1c7e-1111-4222-8333-944455556666', name: 'Ana', email: 'ana@gmail.com' };
+  assert.deepEqual(await recordAsk(db, s.uid, { outcome: 'off_reason', moment: 'switch', plan: 'too_many', text: '  una  por día ', installId: 'i1', platform: 'ios' }, { session: s, now }), { ok: true });
+  assert.equal(rows.push_ask_events[0].plan, 'too_many');
+  assert.equal(rows.push_ask_events[0].created_at, now.toISOString());
+  assert.deepEqual(rows.feedback[0], { user_id: s.uid, name: 'Ana', email: 'ana@gmail.com', rating: null, message: `Turned off notifications — ${OFF_REASONS.too_many}. una por día`, source: 'notifications_off', created_at: now.toISOString() });
+  // text only (no reason), guest
+  await recordAsk(db, null, { outcome: 'off_reason', plan: 'bogus', text: 'muchas' }, { now });
+  assert.equal(rows.push_ask_events[1].plan, null);
+  assert.equal(rows.feedback[1].message, 'Turned off notifications. muchas');
+  // nothing at all → refused
+  assert.equal((await recordAsk(db, null, { outcome: 'off_reason' }, { now })).error, 'reason_required');
+  // team test account → step kept, no feedback row
+  await recordAsk(db, null, { outcome: 'off_reason', plan: 'found' }, { session: { email: 'x@airosofts.com' }, now });
+  assert.equal(rows.push_ask_events.length, 3);
+  assert.equal(rows.feedback.length, 2);
+});
