@@ -27,8 +27,8 @@ test('which steps count as turning notifications ON', () => {
   assert.equal(isTurnOn({ outcome: 'allowed', plan: 'ask' }), true);
   assert.equal(isTurnOn({ outcome: 'allowed', plan: 'register' }), true);
   assert.equal(isTurnOn({ outcome: 'os_on' }), true);
-  assert.equal(isTurnOn({ outcome: 'quiet_on', plan: 'quiet' }), true);
-  assert.equal(isTurnOn({ outcome: 'allowed', plan: 'quiet' }), false);   // quiet → full alerts: already on
+  assert.equal(isTurnOn({ outcome: 'allowed', plan: 'quiet' }), true);    // quiet → full alerts = turned on
+  assert.equal(isTurnOn({ outcome: 'quiet_on', plan: 'quiet' }), false);  // quiet counts as OFF
   for (const o of ['shown', 'later', 'denied', 'os_off', 'off_asked', 'kept_on', 'app_off']) assert.equal(isTurnOn({ outcome: o }), false);
 });
 
@@ -49,7 +49,7 @@ test('turned on (step first, phone linked after) → one welcome, in the phone l
 test('turned off then on again → welcome again', async () => {
   const { db, sent, run } = setup();
   await db.insert('push_tokens', [{ token: T1, install_id: 'inst-1', enabled: true, last_seen_at: at(1000) }]);
-  await db.insert('push_ask_events', [{ id: 'e1', outcome: 'quiet_on', plan: 'quiet', install_id: 'inst-1', created_at: at(60_000) }]);
+  await db.insert('push_ask_events', [{ id: 'e1', outcome: 'allowed', plan: 'ask', install_id: 'inst-1', created_at: at(60_000) }]);
   await run();
   await db.insert('push_ask_events', [{ id: 'e2', outcome: 'os_off', install_id: 'inst-1', created_at: at(30_000) }, { id: 'e3', outcome: 'os_on', install_id: 'inst-1', created_at: at(10_000) }]);
   await run();
@@ -67,7 +67,7 @@ test('no welcome: unlinked phone, old step, quiet → full, switched off in admi
   await db.insert('push_ask_events', [{ id: 'e0', outcome: 'os_on', install_id: 'inst-2', created_at: at(WELCOME_WINDOW_MS + 1000) }]);
   await db.insert('push_tokens', [{ token: 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbb]', install_id: 'inst-2', enabled: true, last_seen_at: at(1000) }]);
   assert.deepEqual(await run('inst-2'), { skipped: 'old' });
-  await db.insert('push_ask_events', [{ id: 'e9', outcome: 'allowed', plan: 'quiet', install_id: 'inst-3', created_at: at(1000) }]);
+  await db.insert('push_ask_events', [{ id: 'e9', outcome: 'quiet_on', plan: 'quiet', install_id: 'inst-3', created_at: at(1000) }]);
   assert.deepEqual(await run('inst-3'), { skipped: 'no_turn_on' });
   assert.deepEqual(await run(''), { skipped: 'no_install' });
   assert.equal(sent.length, 0);
