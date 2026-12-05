@@ -36,6 +36,7 @@ import { loadPushSettings } from '@/lib/pushCatalog';
 import { runScheduledCampaigns } from '@/lib/pushCampaigns';
 import { runReferralsCron, runReferralPromoCron } from '@/lib/referrals/run';
 import { runProfileNudge, PROFILE_NUDGE_ID } from '@/lib/automations/profileNudge';
+import { runProfileBonus, PROFILE_BONUS_ID } from '@/lib/automations/profileBonus';
 import { runPhotoFace, PHOTO_FACE_ID, PHOTO_WRONG_ID } from '@/lib/automations/photoFace';
 import { classifyMissingKinds } from '@/lib/profilePhotoKindScan';
 import { runNewsletter, NEWSLETTER_ID } from '@/lib/automations/newsletter';
@@ -117,7 +118,7 @@ async function handle(req) {
       price: `US$${promoUsd('home')}`,
       emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
     });
-    if (result.gifted || result.done || result.converted) revalidateTag('listings');
+    if (result.gifted || result.done || result.converted || result.badged) revalidateTag('listings');
 
     // Listing getting views (needs migration 006 + PostHog read access).
     let views = { skippedReason: 'not_set_up' };
@@ -205,6 +206,16 @@ async function handle(req) {
         db, automation: profileAutomation, templates, now: new Date(), deliver: sendRenderedEmail, frame, siteUrl: site,
         countryName: COUNTRY.name, emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
       }).catch((e) => ({ error: e?.message || 'profile_failed' }));
+    // "Complete your profile → +1 free listing": every N hours until the profile is complete, then a
+    // free-listing credit + confirmation (lib/automations/profileBonus.js). Row 'profile_bonus'.
+    const [profileBonusRow] = await db.select('automations', `id=eq.${PROFILE_BONUS_ID}&limit=1`).catch(() => []);
+    const profileBonus = !profileBonusRow
+      ? { skippedReason: 'not_set_up' }
+      : await runProfileBonus({
+        db, automation: profileBonusRow, templates, now: new Date(), deliver: sendRenderedEmail, frame, siteUrl: site,
+        countryCode: COUNTRY.code, emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
+        formatDate: (s) => { try { return new Date(s).toLocaleDateString(COUNTRY.locale, { day: 'numeric', month: 'long' }); } catch { return String(s).slice(0, 10); } },
+      }).catch((e) => ({ error: e?.message || 'profile_bonus_failed' }));
     // "Show your face": the approved profile photo is a logo / text / something else → emails
     // until it is a real photo of the person (lib/automations/photoFace.js). Photos not checked
     // yet are checked first (lib/profilePhotoKindScan.js). Row created by the admin's Automations page.
@@ -250,7 +261,7 @@ async function handle(req) {
     // verified members, up to N times (0 = no limit); test / team accounts never. Row
     // 'share_feature_promo' (admin → Automations); off until switched on.
     const shareFeature = await runShareFeatureCron({ frame }).catch((e) => ({ error: e?.message || 'share_feature_failed' }));
-    return NextResponse.json({ ok: true, quietHours: frame.quiet, ...result, views, drafts, duplicates, paid, noListing, held, payFollow, saves, deletedAsk, referrals, referralPromo, profile, photoFace, newsletter, shareNudge, shareReward, shareFeature, pushes, buyerPushes, pushCampaigns, at: new Date().toISOString() });
+    return NextResponse.json({ ok: true, quietHours: frame.quiet, ...result, views, drafts, duplicates, paid, noListing, held, payFollow, saves, deletedAsk, referrals, referralPromo, profile, profileBonus, photoFace, newsletter, shareNudge, shareReward, shareFeature, pushes, buyerPushes, pushCampaigns, at: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: 'automation_failed', detail: e?.message }, { status: 500 });
   }

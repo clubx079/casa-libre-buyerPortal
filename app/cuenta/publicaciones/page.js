@@ -32,6 +32,9 @@ const GIFT = {
     invalid: 'El enlace no es válido para esta cuenta.',
     error: 'No pudimos activar el regalo. Probá de nuevo en un rato.',
     seeHome: 'Ver la portada', close: 'Cerrar',
+    selectedT: 'Regalo activado',
+    selected: 'Listo: tenés 1 publicación gratis extra y tu próxima publicación recibe la insignia Verificada y aparece en la portada, gratis.',
+    publishNow: 'Publicar mi propiedad',
   },
   en: {
     claimedT: 'Listing verified',
@@ -41,6 +44,9 @@ const GIFT = {
     invalid: "This link isn't valid for this account.",
     error: "We couldn't activate the gift. Please try again later.",
     seeHome: 'See the home page', close: 'Close',
+    selectedT: 'Gift activated',
+    selected: 'Done: you have 1 extra free listing, and your next listing gets the Verified badge and a spot on the home page, for free.',
+    publishNow: 'List my property',
   },
   pt: {
     claimedT: 'Imóvel verificado',
@@ -50,6 +56,9 @@ const GIFT = {
     invalid: "Este link não é válido para esta conta.",
     error: "Não conseguimos ativar o presente. Tente novamente mais tarde.",
     seeHome: 'Ver a página inicial', close: 'Fechar',
+    selectedT: 'Presente ativado',
+    selected: 'Pronto: você tem 1 anúncio grátis extra, e o seu próximo anúncio recebe o selo Verificado e um lugar na página inicial, grátis.',
+    publishNow: 'Anunciar meu imóvel',
   },
 };
 
@@ -369,6 +378,7 @@ export default function MyListingsPage() {
     if (!state) return;
     setGift({ state, id });
     if (state === 'claimed') { setTab('active'); track('gift_claimed', { property_id: id }); }
+    else if (state === 'selected') track('gift_claimed', { property_id: null, credit_only: true });
     else track('gift_claim_failed', { reason: state });
     try { const u = new URL(window.location.href); u.searchParams.delete('gift'); u.searchParams.delete('p'); window.history.replaceState(null, '', u.toString()); } catch {}
   }, []);
@@ -444,7 +454,8 @@ export default function MyListingsPage() {
 
       {gift && (() => {
         const g = GIFT[lang] || GIFT.es;
-        const ok = gift.state === 'claimed';
+        const ok = gift.state === 'claimed' || gift.state === 'selected';
+        const sel = gift.state === 'selected';
         const l = ok && listings ? listings.find((x) => x.id === gift.id) : null;
         let until = '';
         try { if (l?.promotion_expires_at) until = new Date(l.promotion_expires_at).toLocaleDateString(localeFor(lang, 'es-PY'), { day: 'numeric', month: 'long' }); } catch {}
@@ -452,9 +463,9 @@ export default function MyListingsPage() {
           <div data-testid="gift-banner" className={`mb-6 rounded-card border-[1.5px] p-4 sm:p-5 flex items-start gap-3 ${ok ? 'border-ink bg-card shadow-hard-soft' : 'border-red-300 bg-red-50'}`}>
             {ok && <span aria-hidden className="shrink-0 w-9 h-9 rounded-full bg-ink text-paper inline-flex items-center justify-center text-[18px] font-bold">✓</span>}
             <div className="flex-1 min-w-0">
-              {ok && <p className="font-bold text-[16px] leading-tight">{g.claimedT}</p>}
-              <p className={`text-[14px] leading-snug ${ok ? 'text-ink/70 mt-1' : 'text-red-800'}`}>{ok ? g.claimed(until) : (g[gift.state] || g.error)}</p>
-              {ok && <Link href="/" className="inline-block mt-3 px-4 py-2 rounded-pill bg-ink text-paper text-[13px] font-semibold">{g.seeHome}</Link>}
+              {ok && <p className="font-bold text-[16px] leading-tight">{sel ? g.selectedT : g.claimedT}</p>}
+              <p className={`text-[14px] leading-snug ${ok ? 'text-ink/70 mt-1' : 'text-red-800'}`}>{sel ? g.selected : ok ? g.claimed(until) : (g[gift.state] || g.error)}</p>
+              {ok && <Link href={sel ? '/publicar' : '/'} className="inline-block mt-3 px-4 py-2 rounded-pill bg-ink text-paper text-[13px] font-semibold">{sel ? g.publishNow : g.seeHome}</Link>}
             </div>
             <button onClick={() => setGift(null)} aria-label={g.close} className="shrink-0 text-ink/40 hover:text-ink text-[20px] leading-none">×</button>
           </div>
