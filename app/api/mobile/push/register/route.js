@@ -24,7 +24,7 @@ export async function POST(req) {
     const r = await registerToken(db, s?.uid || null, b);
     if (r.error) return NextResponse.json(r, { status: 400 });
     // linked after a turn-on step (lib/welcomePush.js) → the welcome notification
-    maybeWelcome(db, b?.installId).catch(() => {});
+    maybeWelcome(db, b?.installId, { lang: b?.interests?.lang }).catch(() => {});
     return NextResponse.json(r);
   } catch {
     // Before migration 011 (no table) or 034 (guest phones: user_id still required) — the app just carries on.

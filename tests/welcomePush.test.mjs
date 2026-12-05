@@ -88,3 +88,21 @@ test('admin text (Spanish phones only)', async () => {
   await run('inst-1', mergeSettings([{ kind: 'welcome', title: 'Hola', body: 'Listo' }]));
   assert.deepEqual([sent[0].title, sent[0].body], ['Hola', 'Listo']);
 });
+
+test('the language selected NOW wins over the one saved with the phone (owner 2026-12-06)', async () => {
+  const { db, sent } = setup();
+  const send = async (msgs) => { sent.push(...msgs); return { sent: msgs.length }; };
+  await db.insert('push_tokens', [{ token: T1, install_id: 'inst-1', enabled: true, interests: { lang: 'es' }, last_seen_at: at(1000) }]);
+  await db.insert('push_ask_events', [{ id: 'e1', outcome: 'allowed', plan: 'quiet', install_id: 'inst-1', created_at: at(1000) }]);
+  await maybeWelcome(db, 'inst-1', { now: NOW, send, settings: ON, lang: 'en' });
+  assert.equal(sent[0].title, welcomeText('en')[0]);
+});
+
+test('one Allow logged twice → one welcome (no second one within 10 s)', async () => {
+  const { db, sent, run } = setup();
+  await db.insert('push_tokens', [{ token: T1, install_id: 'inst-1', enabled: true, last_seen_at: at(1000) }]);
+  await db.insert('push_log', [{ token: T1, kind: 'welcome', status: 'ok', dedupe_key: 'welcome:e1', created_at: at(400) }]);
+  await db.insert('push_ask_events', [{ id: 'e2', outcome: 'allowed', plan: 'quiet', install_id: 'inst-1', created_at: at(300) }]);
+  assert.deepEqual(await run(), { skipped: 'just_sent' });
+  assert.equal(sent.length, 0);
+});
