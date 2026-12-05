@@ -203,3 +203,49 @@ test('areas: the barrio-as-city Asunción listings, "Barrio, City", "D.C." and a
   assert.equal(areaMatches(casaLimpia, { city: 'San Bernardino', province: 'Cordillera', address: 'cerca de Asunción' }), false);
   assert.equal(areaMatches([{ city: 'Asunción', barrio: 'Recoleta' }], { city: 'Villa Morra', province: 'Asunción' }), false);
 });
+
+// 2026-12-06 (CasaLimpia: "every listing in our 7 cities"): spellings, listings with no city and no
+// province (map pin inside an OSM city boundary, else a city named in the barrio/address text).
+import { cityAtPoint, pinOf, listingAreas } from '../lib/ads/core.js';
+import { CITY_BOUNDS } from '../lib/ads/cityBounds.js';
+
+test('city boundaries: a pin in each of the 7 cities (real listing pins)', () => {
+  const at = (lat, lng) => cityAtPoint({ lat, lng });
+  assert.deepEqual(Object.keys(CITY_BOUNDS).sort(), CASA_LIMPIA_CITIES.map(norm).sort());
+  assert.equal(at(-25.2808569, -57.6336328), 'asuncion');
+  assert.equal(at(-25.2288786, -57.4179805), 'luque');            // Tarumandy, Luque
+  assert.equal(at(-25.151037, -57.497498), 'limpio');             // Costa Azul, Limpio
+  assert.equal(at(-25.3299718, -57.4598404), null);               // Capiatá — not one of the 7
+  assert.equal(at(-25.391247, -57.531663), null);                 // Ñemby
+  assert.equal(at(-23.442503, -58.443832), null);                 // the Chaco
+  assert.equal(pinOf({ latitude: 0, longitude: 0 }), null);
+  assert.equal(pinOf({ latitude: null, longitude: null }), null);
+  assert.deepEqual(pinOf({ latitude: '-25.3', longitude: '-57.6' }), { lat: -25.3, lng: -57.6 });
+});
+
+test('CasaLimpia: other spellings of the 7 cities', () => {
+  const casaLimpia = FALLBACK_ADS.py[0].target_areas;
+  assert.equal(areaMatches(casaLimpia, { city: 'Recoleta', province: 'CAPITAL' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Sajonia', province: 'Distrito Capital' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Lúke', province: 'Central' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Colonia Mariano Roque Alonso', province: 'Central' }), true);
+});
+
+test('CasaLimpia: no city and no province → the map pin, else the text', () => {
+  const casaLimpia = FALLBACK_ADS.py[0].target_areas;
+  const asu = { latitude: -25.2808569, longitude: -57.6336328 };
+  assert.equal(areaMatches(casaLimpia, { address: 'Casa en venta', ...asu }), true);
+  assert.equal(listingAreas({ address: 'x', ...asu }).pinCity, 'asuncion');
+  assert.equal(areaMatches([{ city: 'Luque', barrio: '' }], { address: 'Casa en venta', ...asu }), false);
+  // a pin in Capiatá: not shown, even if the text names Luque ("cerca de Luque")
+  assert.equal(areaMatches(casaLimpia, { address: 'Terreno en Capiata cerca de Luque', latitude: -25.3299718, longitude: -57.4598404 }), false);
+  // no pin: the city in the text, whole words only
+  assert.equal(areaMatches(casaLimpia, { barrio: 'Amplio Terreno En Tarumandy Luque', address: 'Amplio terreno en Tarumandy Luque' }), true);
+  assert.equal(areaMatches(casaLimpia, { address: 'Venta Terreno - Costa Azul Limpio Millones' }), true);
+  assert.equal(areaMatches(casaLimpia, { address: 'Terreno en Luquelandia' }), false);
+  assert.equal(areaMatches(casaLimpia, { address: 'Terreno en Capiata' }), false);
+  // a typed city always wins over the pin (border pins are often off)
+  assert.equal(areaMatches(casaLimpia, { city: 'Capiatá', province: 'Central', ...asu }), false);
+  // barrio targeting with no city/province: barrio named in the text
+  assert.equal(areaMatches([{ city: 'Luque', barrio: 'Tarumandy' }], { address: 'Amplio terreno en Tarumandy Luque' }), true);
+});
