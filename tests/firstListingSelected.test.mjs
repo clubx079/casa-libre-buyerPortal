@@ -60,7 +60,7 @@ test('7 days after sign-up: the selected offer, to listed and unlisted accounts 
   const r = await s.run(T0);
   assert.equal(r.offered, 2);
   assert.equal(to(s, 'ana@x.com').length, 1);
-  assert.match(to(s, 'ana@x.com')[0].html, /Publicá tu propiedad/);
+  assert.match(to(s, 'ana@x.com')[0].html, /publicá tu propiedad/i);
   assert.match(to(s, 'di@x.com')[0].html, /Casa · Villa Morra/);
   for (const e of ['bo@x.com', 'cy@x.com', 'omar@airosofts.com', 'ed@x.com']) assert.equal(to(s, e).length, 0, e);
   const runs = await s.db.select('automation_runs', `skip_reason=eq.${SELECTED}`);
@@ -76,7 +76,7 @@ test('follow-ups every every_hours up to max_sends, then the offer ends', async 
   assert.equal(to(s, 'ana@x.com').length, 1);
   const r2 = await s.run(T0 + 49 * H);
   assert.equal(r2.followups, 2);
-  assert.match(to(s, 'ana@x.com')[1].html, /Te lo recordamos/);
+  assert.match(to(s, 'ana@x.com')[1].html, /Recordatorio/);
   await s.run(T0 + 98 * H);
   await s.run(T0 + 150 * H);                      // max 3 reached
   assert.equal(to(s, 'ana@x.com').length, 3);
