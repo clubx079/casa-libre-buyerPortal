@@ -20,3 +20,8 @@ test('recordAsk inserts one row', async () => {
   assert.equal((await recordAsk(db, null, {})).error, 'invalid_outcome');
   assert.equal(rows.length, 1);
 });
+
+test('phone-settings off / on are kept', () => {
+  assert.deepEqual([askRow({ outcome: 'os_off', moment: 'settings' }).row.outcome, askRow({ outcome: 'os_off', moment: 'settings' }).row.moment], ['os_off', 'settings']);
+  assert.equal(askRow({ outcome: 'os_on' }).row.outcome, 'os_on');
+});
