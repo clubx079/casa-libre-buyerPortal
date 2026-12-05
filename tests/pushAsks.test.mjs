@@ -25,5 +25,7 @@ test('phone-settings off / on are kept', () => {
   assert.deepEqual([askRow({ outcome: 'os_off', moment: 'settings' }).row.outcome, askRow({ outcome: 'os_off', moment: 'settings' }).row.moment], ['os_off', 'settings']);
   // the turn-off pop-up (owner 2026-12-06)
   for (const o of ['off_asked', 'kept_on', 'app_off']) assert.equal(askRow({ outcome: o, moment: 'switch' }).row.outcome, o);
+  // iPhone quiet notifications (no moment, plan quiet)
+  assert.deepEqual([askRow({ outcome: 'quiet_on', plan: 'quiet' }).row.outcome, askRow({ outcome: 'quiet_on', plan: 'quiet' }).row.plan], ['quiet_on', 'quiet']);
   assert.equal(askRow({ outcome: 'os_on' }).row.outcome, 'os_on');
 });
