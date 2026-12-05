@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import * as db from '@/lib/db';
 import { registerToken } from '@/lib/push';
+import { maybeWelcome } from '@/lib/welcomePush';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ export async function POST(req) {
   try {
     const r = await registerToken(db, s?.uid || null, b);
     if (r.error) return NextResponse.json(r, { status: 400 });
+    // linked after a turn-on step (lib/welcomePush.js) → the welcome notification
+    maybeWelcome(db, b?.installId).catch(() => {});
     return NextResponse.json(r);
   } catch {
     // Before migration 011 (no table) or 034 (guest phones: user_id still required) — the app just carries on.

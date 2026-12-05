@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import * as db from '@/lib/db';
 import { recordAsk } from '@/lib/pushAsks';
+import { maybeWelcome, isTurnOn } from '@/lib/welcomePush';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,8 @@ export async function POST(req) {
   try {
     const r = await recordAsk(db, s?.uid || null, b);
     if (r.error) return NextResponse.json(r, { status: 400 });
+    // notifications just turned ON → the welcome notification (once the phone is linked)
+    if (isTurnOn(b)) maybeWelcome(db, b?.installId).catch(() => {});
     return NextResponse.json(r);
   } catch {
     // before migration 036 — the app just carries on
