@@ -16,7 +16,7 @@ import { adsForListing, COUNTRY_TZ } from '@/lib/ads/core';
 async function serverAds(l) {
   try {
     const { ads } = await getActiveAds();
-    const listing = { id: String(l.id ?? ''), city: l.city || '', barrio: l.neighborhood || '' };
+    const listing = { id: String(l.id ?? ''), city: l.city || '', barrio: l.neighborhood || '', province: l.province || '', address: l.address || '' };
     return adsForListing(ads, listing, { now: Date.now(), tz: COUNTRY_TZ[COUNTRY.code] || COUNTRY_TZ.py });
   } catch { return null; }
 }

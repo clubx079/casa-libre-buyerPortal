@@ -187,3 +187,19 @@ test('visitorFields: IP, Cloudflare location, device and the signed-in account',
   const anon = visitorFields(new Headers({ 'x-forwarded-for': '10.0.0.1, 1.1.1.1', 'cf-ipcountry': 'XX' }), { uid: 'not-a-uuid' });
   assert.deepEqual(anon, { ip: '10.0.0.1', visitor_country: null, visitor_region: null, visitor_city: null, user_id: null, device: null });
 });
+
+test('areas: the barrio-as-city Asunción listings, "Barrio, City", "D.C." and address-only places all match (2026-12-05)', () => {
+  const casaLimpia = CASA_LIMPIA_CITIES.map((city) => ({ city, barrio: '' }));
+  // ~960 live Asunción listings carry the barrio in `city` and the capital in `province`
+  assert.equal(areaMatches(casaLimpia, { city: 'Recoleta', province: 'Asunción' }), true);
+  assert.equal(areaMatches([{ city: 'Asunción', barrio: 'Recoleta' }], { city: 'Recoleta', province: 'Asunción' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Mburucuyá, Asunción' }), true);
+  assert.equal(areaMatches([{ city: 'Asunción', barrio: 'Mburucuyá' }], { city: 'Mburucuyá, Asunción' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Asunción D.c' }), true);
+  assert.equal(areaMatches(casaLimpia, { city: '', address: 'Ruta 2, Luque, Paraguay' }), true);
+  // still nothing outside the areas
+  assert.equal(areaMatches(casaLimpia, { city: 'Ciudad del Este', province: 'Alto Paraná' }), false);
+  assert.equal(areaMatches(casaLimpia, { city: 'Nueva Asunción' }), false);
+  assert.equal(areaMatches(casaLimpia, { city: 'San Bernardino', province: 'Cordillera', address: 'cerca de Asunción' }), false);
+  assert.equal(areaMatches([{ city: 'Asunción', barrio: 'Recoleta' }], { city: 'Villa Morra', province: 'Asunción' }), false);
+});
