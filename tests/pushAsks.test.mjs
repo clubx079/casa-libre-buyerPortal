@@ -51,3 +51,12 @@ test('off_reason (owner 2026-12-06): reason in plan + a Feedback row with the sa
   assert.equal(rows.push_ask_events.length, 3);
   assert.equal(rows.feedback.length, 2);
 });
+
+test('off_reason from Pakistan (team testing) → step kept, no Feedback row', async () => {
+  const rows = { push_ask_events: [], feedback: [] };
+  const db = { insert: async (t, r) => { rows[t].push(...r); } };
+  await recordAsk(db, null, { outcome: 'off_reason', plan: 'too_many' }, { country: 'PK' });
+  await recordAsk(db, null, { outcome: 'off_reason', plan: 'too_many' }, { country: 'PY' });
+  assert.equal(rows.push_ask_events.length, 2);
+  assert.equal(rows.feedback.length, 1);
+});

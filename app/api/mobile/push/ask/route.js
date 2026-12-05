@@ -14,7 +14,7 @@ export async function POST(req) {
   const s = getSession();
   const b = await req.json().catch(() => ({}));
   try {
-    const r = await recordAsk(db, s?.uid || null, b, { session: s });
+    const r = await recordAsk(db, s?.uid || null, b, { session: s, country: req.headers.get('cf-ipcountry') || '' });
     if (r.error) return NextResponse.json(r, { status: 400 });
     // notifications just turned ON → the welcome notification (once the phone is linked)
     if (isTurnOn(b)) maybeWelcome(db, b?.installId).catch(() => {});
