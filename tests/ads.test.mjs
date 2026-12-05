@@ -244,8 +244,12 @@ test('CasaLimpia: no city and no province → the map pin, else the text', () =>
   assert.equal(areaMatches(casaLimpia, { address: 'Venta Terreno - Costa Azul Limpio Millones' }), true);
   assert.equal(areaMatches(casaLimpia, { address: 'Terreno en Luquelandia' }), false);
   assert.equal(areaMatches(casaLimpia, { address: 'Terreno en Capiata' }), false);
-  // a typed city always wins over the pin (border pins are often off)
-  assert.equal(areaMatches(casaLimpia, { city: 'Capiatá', province: 'Central', ...asu }), false);
+  // the pin always counts (owner 2026-12-06): typed elsewhere, pinned in one of the 7 cities → shown
+  assert.equal(areaMatches(casaLimpia, { city: 'Independencia', province: 'Central', barrio: 'Independencia', address: 'Independencia', ...asu }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Capiatá', province: 'Central', ...asu }), true);
+  // …and a pin outside them doesn't take a typed city away
+  assert.equal(areaMatches(casaLimpia, { city: 'Luque', province: 'Central', latitude: -25.3299718, longitude: -57.4598404 }), true);
+  assert.equal(areaMatches(casaLimpia, { city: 'Capiatá', province: 'Central', latitude: -25.3299718, longitude: -57.4598404 }), false);
   // barrio targeting with no city/province: barrio named in the text
   assert.equal(areaMatches([{ city: 'Luque', barrio: 'Tarumandy' }], { address: 'Amplio terreno en Tarumandy Luque' }), true);
 });
