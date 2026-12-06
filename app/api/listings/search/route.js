@@ -4,7 +4,9 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { searchListings } from '@/lib/marketplace';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
-import { decorateSearch } from '@/lib/devpack/data';
+import { decorateSearch, getLiveProjects } from '@/lib/devpack/data';
+import { isProjectsType, searchProjects } from '@/lib/devpack/projectSearch';
+import { getUsdToLocal } from '@/lib/fx';
 import { getListingsByIds } from '@/lib/listings';
 import { placeById } from '@/lib/placeIndex';
 
@@ -28,6 +30,11 @@ export async function POST(req) {
   // arbitrary from the body reaches the query builder).
   const p = {};
   for (const k of SEARCH_KEYS) if (b?.[k] !== undefined && b[k] !== null && b[k] !== '') p[k] = b[k];
+  // Type "Proyectos en desarrollo": the developments themselves (lib/devpack/projectSearch.js)
+  if (isProjectsType(p.type)) {
+    const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);
+    return NextResponse.json(searchProjects(projects, p, { rate }));
+  }
   // seller_photo (the owner's approved profile photo) is attached after the cache.
   const r = await withSellerPhotosPage(await cachedSearch(JSON.stringify(p), p));
   // Developer packages (after the cache, per visitor: the country switch can hide them):

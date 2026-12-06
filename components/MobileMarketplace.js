@@ -22,6 +22,8 @@ import ZoningMapToggle, { useZoningOverlay } from '@/components/ZoningMapToggle'
 import VerifiedTag from '@/components/VerifiedTag';
 import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
+import { ProjectSearchCardMobile, projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
+import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
 import { StickyAppBadges } from '@/components/AppBadges';
 import AuthButton from '@/components/AuthButton';
 import { track } from '@/lib/analytics';
@@ -93,7 +95,8 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   const placeAreaRef = useRef(null);
   placeAreaRef.current = placeArea;
   const [typeF, setTypeF] = useState(initialType || 'all');
-  const projectsOn = useDevpackVisible();   // "Proyectos en desarrollo" pill → /proyectos
+  // "Proyectos en desarrollo" is a Type of the search (Roland 2026-12-02): list + map show the developments
+  const projectsOn = useDevpackVisible();
   const [priceF, setPriceF] = useState('all');
   const [bedF, setBedF] = useState('all');
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
@@ -287,7 +290,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     try { const res = await gatedFetch('/api/listings/images', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: need }) }); got = (await res.json()).images || {}; } catch { got = {}; }
     setImgMap((prev) => { const m = { ...prev }; need.forEach((id) => { m[id] = got[id] || null; }); return m; });
   }, []);
-  useEffect(() => { ensureImages(rows.map((l) => l.id)); }, [rows, ensureImages]);
+  useEffect(() => { ensureImages(rows.filter((l) => !l.project).map((l) => l.id)); }, [rows, ensureImages]);
 
   // ---- map (lazy: only init when the map tab is first opened) — Google Maps ----
   const mapEl = useRef(null);
@@ -383,7 +386,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     displayPins.forEach((l) => {
       if (!inParaguay(l.lat, l.lng)) return; // never plot mis-geocoded listings outside PY
       const promoted = !!(l.hl || l.verified);
-      const mk = new google.maps.Marker({ position: { lat: l.lat, lng: l.lng }, icon: pinIcon(google, (l.nv || isUnverified(l, 'price')) ? NO_PRICE_PIN : shortUsd(l.usd), false, { promoted }), zIndex: promoted ? 10000 : undefined });
+      const mk = new google.maps.Marker({ position: { lat: l.lat, lng: l.lng }, icon: pinIcon(google, l.project ? projectPill(l) : (l.nv || isUnverified(l, 'price')) ? NO_PRICE_PIN : shortUsd(l.usd), false, { promoted }), zIndex: promoted ? 10000 : undefined });
       // Tap a pin → show a preview card (image + price + details); tapping the card
       // opens the listing in a NEW TAB. (Was: navigate directly in the same tab.)
       mk.addListener('click', () => {
@@ -567,6 +570,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   // Map tap-preview card (mirrors the desktop hover popup). The card is a link that
   // opens the listing in a NEW TAB.
   const popupHtml = (l, imgUrl) => {
+    if (l.project) return projectPopupHtml(l, lang);
     const img = imgUrl
       ? `<img src="${imgUrl}" alt="" style="width:100%;height:118px;object-fit:cover;display:block" onerror="this.style.display='none'"/>`
       : `<div style="height:64px;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#EAE6DD,#EAE6DD 10px,#F4F1EA 10px,#F4F1EA 20px);font:600 10px 'IBM Plex Mono',monospace;color:rgba(17,17,17,.45)">${t.noImg}</div>`;
@@ -702,7 +706,9 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             </div>
           )}
           {displayRows.length === 0 && !loadingList && <div className="py-14 text-center font-mono text-[13px] text-ink/45">{area && !nearMe ? X.emptyArea : X.noResults}</div>}
-          {displayRows.map((l) => (
+          {displayRows.map((l) => (l.project ? (
+            <ProjectSearchCardMobile key={l.id} l={l} lang={lang} onOpen={() => track('project_card_clicked', { project_id: l.id, from: 'propiedades_mobile' })} />
+          ) : (
             <Link key={l.id} href={`/propiedad/${l.id}`} target="_blank" rel="noopener noreferrer" className={`block bg-card rounded-[18px] overflow-hidden ${l.verified ? 'border border-ink ring-[1.5px] ring-ink shadow-hard-sm' : 'border border-ink/12'}`}>
               <div className="relative h-[220px] cl-hatch">
                 {imgMap[l.id] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={imgMap[l.id]} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
@@ -732,7 +738,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
                   : <span className="inline-block mt-2.5 text-[12px] font-medium text-ink/60 border border-ink/20 rounded-pill px-3 py-1">{X.ownerDirect}</span>)}
               </div>
             </Link>
-          ))}
+          )))}
           {!nearMe && rows.length < count && (
             <button onClick={loadMore} className="self-center mt-1 px-6 py-2.5 rounded-pill bg-ink text-paper text-[13px] font-semibold">{X.loadMore}</button>
           )}
@@ -769,7 +775,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             </div>
             <div className="px-5 overflow-y-auto flex-1 pb-3">
               <Section>{X.propType}</Section>
-              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}{projectsOn && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={false} onClick={() => { track('projects_type_filter', { from: 'propiedades_mobile' }); window.location.assign('/proyectos'); }} />}</div>
+              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}{(projectsOn || typeF === PROJECTS_TYPE) && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={typeF === PROJECTS_TYPE} onClick={() => { if (typeF !== PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades_mobile' }); setTypeF(typeF === PROJECTS_TYPE ? 'all' : PROJECTS_TYPE); }} />}</div>
               <Section>{X.priceUsd}</Section>
               <div className="flex flex-wrap gap-2.5">{buckets.map((b) => <Pill key={b.k} label={b.l} on={priceF === b.k} onClick={() => setPriceF(priceF === b.k ? 'all' : b.k)} />)}</div>
               <Section>{X.bedrooms}</Section>

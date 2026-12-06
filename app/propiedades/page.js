@@ -5,7 +5,9 @@ import { placeById } from '@/lib/placeIndex';
 import { searchBounds } from '@/lib/areaGeom';
 import { roundArea } from '@/lib/mapArea';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
-import { decorateSearch } from '@/lib/devpack/data';
+import { decorateSearch, getLiveProjects } from '@/lib/devpack/data';
+import { isProjectsType, searchProjects } from '@/lib/devpack/projectSearch';
+import { getUsdToLocal } from '@/lib/fx';
 import { getListingsByIds } from '@/lib/listings';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
@@ -68,10 +70,17 @@ export default async function PropiedadesPage({ searchParams }) {
   let pickedPlace = null;
   if (initialPlace) { try { pickedPlace = await placeById(initialPlace); } catch { /* none */ } }
   const sp = { q: initialQuery, place: initialPlace, page: 1 };
-  const [dRes, mRes] = await Promise.all([
+  let [dRes, mRes] = await Promise.all([
     decorateSearch(dPhotos, { ...sp, op: initialOp }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => dPhotos),
     decorateSearch(mPhotos, { ...sp, op: initialOp === 'alquiler' ? 'alquiler' : 'venta' }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => mPhotos),
   ]);
+  // ?type=proyectos: the first page is the developments (lib/devpack/projectSearch.js)
+  if (isProjectsType(initialType)) {
+    const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);
+    const base = { q: initialQuery || undefined, page: 1, pageSize: 20, ...(initialArea || {}) };
+    dRes = searchProjects(projects, { ...base, op: initialOp }, { rate });
+    mRes = searchProjects(projects, { ...base, op: 'venta' }, { rate });
+  }
   // SEO: a keyword H1 (sr-only, so the search-first UI is unchanged) + CollectionPage
   // /ItemList schema for the listings this page SSRs. Invisible to users; gives the
   // main marketplace page the structured data it was missing.

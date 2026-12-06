@@ -14,6 +14,8 @@ import AuthButton from '@/components/AuthButton';
 import VerifiedTag from '@/components/VerifiedTag';
 import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
+import ProjectSearchCard, { projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
+import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
 import { StickyAppBadges } from '@/components/AppBadges';
 import { useSellFlow } from '@/components/SellFlow';
 import { track } from '@/lib/analytics';
@@ -92,8 +94,6 @@ const placeBox = (p) => (p?.bounds ? { n: p.bounds.n + 0.002, s: p.bounds.s - 0.
 
 const SHOW_BARRIO_NAMES = false;
 
-// Type-filter entry that leaves the listings search for the developments section.
-const PROJECTS_TYPE = '__proyectos';
 
 export default function MarketplaceClient({ initialListings = [], initialCount = 0, initialPins = [], totalCount = 0, initialOp = 'all', initialQuery = '', initialType = 'all', initialPlace = '', initialArea = null, zoningOn = false }) {
   const [lang, setLang] = useLang();
@@ -113,7 +113,9 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   const placeAreaRef = useRef(null);
   placeAreaRef.current = placeArea;
   const [typeF, setTypeF] = useState(initialType || 'all');
-  const projectsOn = useDevpackVisible();   // "Proyectos en desarrollo" in the Type filter → /proyectos
+  // "Proyectos en desarrollo" is a Type of the search (Roland 2026-12-02): the list + map show the
+  // developments themselves (lib/devpack/projectSearch.js), each opening its own project page
+  const projectsOn = useDevpackVisible();
   const [priceF, setPriceF] = useState('all');
   const [bedF, setBedF] = useState('all');
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
@@ -297,7 +299,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   }, []);
 
   // Load feature images for the loaded list cards whenever results grow.
-  useEffect(() => { ensureImages(rows.map((l) => l.id)); }, [rows, ensureImages]);
+  useEffect(() => { ensureImages(rows.filter((l) => !l.project).map((l) => l.id)); }, [rows, ensureImages]);
 
   // Report the active filter set to analytics, debounced so free-text typing
   // doesn't fire an event per keystroke. Captures the initial view too. Waits for the
@@ -599,6 +601,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   }
 
   function popupHtml(l, imgUrl) {
+    if (l.project) return projectPopupHtml(l, lang);
     const img = imgUrl
       ? `<img src="${imgUrl}" alt="" style="width:100%;height:118px;object-fit:cover;display:block" onerror="this.style.display='none'"/>`
       : `<div style="height:64px;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#EAE6DD,#EAE6DD 10px,#F4F1EA 10px,#F4F1EA 20px);font:600 10px 'IBM Plex Mono',monospace;color:rgba(17,17,17,.45)">${t.noImg}</div>`;
@@ -629,7 +632,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     let n = 0;
     displayPins.forEach((l) => {
       if (!inParaguay(l.lat, l.lng)) return; // never plot mis-geocoded listings outside PY
-      const label = shortPill(l);
+      const label = l.project ? projectPill(l) : shortPill(l);
       const promoted = !!(l.hl || l.verified);
       const marker = new google.maps.Marker({ position: { lat: l.lat, lng: l.lng }, icon: pinIcon(google, label, false, { promoted }), zIndex: promoted ? 10000 : undefined });
       marker.__label = label;
@@ -637,6 +640,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
       marker.addListener('mouseover', () => setHot(l.id));
       marker.addListener('mouseout', () => setHot(null));
       marker.addListener('click', () => {
+        if (l.project) { track('project_pin_clicked', { project_id: l.id, from: 'propiedades' }); window.open(l.href, '_blank', 'noopener'); return; }
         const full = rowsById.get(l.id) || l;
         track('map_pin_clicked', {
           property_id: l.id,
@@ -784,9 +788,9 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
         {['all', 'venta', 'alquiler'].map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={chipCls(filter === f)}>{f === 'all' ? t.all : t[f]}</button>
         ))}
-        <select value={typeF} onChange={(e) => { if (e.target.value === PROJECTS_TYPE) { track('projects_type_filter', { from: 'propiedades' }); window.location.assign('/proyectos'); return; } setTypeF(e.target.value); }} className={selCls}>
+        <select value={typeF} onChange={(e) => { if (e.target.value === PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades' }); setTypeF(e.target.value); }} className={selCls}>
           {Object.entries(m.types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          {projectsOn && <option value={PROJECTS_TYPE}>{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</option>}
+          {(projectsOn || typeF === PROJECTS_TYPE) && <option value={PROJECTS_TYPE}>{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</option>}
         </select>
         <select value={priceF} onChange={(e) => setPriceF(e.target.value)} className={selCls}>
           {Object.entries(prices).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -837,7 +841,10 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
           {/* list */}
           <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-7 py-5 flex flex-col gap-4">
             {displayRows.length === 0 && !loadingList && <div className="py-10 text-center font-mono text-[12px] text-ink/45">{area && !nearMe ? m.emptyArea : m.empty}</div>}
-            {displayRows.map((l) => (
+            {displayRows.map((l) => (l.project ? (
+              <ProjectSearchCard key={l.id} l={l} lang={lang} hot={hot === l.id} onEnter={() => setHot(l.id)} onLeave={() => setHot(null)}
+                onOpen={() => track('project_card_clicked', { project_id: l.id, from: 'propiedades' })} />
+            ) : (
               <Link
                 key={l.id} href={`/propiedad/${l.id}`} target="_blank" rel="noopener noreferrer"
                 onMouseEnter={() => setHot(l.id)} onMouseLeave={() => setHot(null)}
@@ -865,7 +872,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
                   )}
                 </div>
               </Link>
-            ))}
+            )))}
             {/* Pagination — the list grows a page at a time from the server; the map keeps every pin.
                 Hidden while "near me" is active (that view is a filtered/sorted client slice). */}
             {!nearMe && rows.length < count && (
