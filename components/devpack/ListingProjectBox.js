@@ -4,7 +4,7 @@
 // the plan's km). Data: lib/devpack/data.js listingExtras (already filtered by the country switch).
 import Link from 'next/link';
 import { tr } from '@/lib/i18n';
-import { NewProjectTag, SponsoredPill } from './ListingTags';
+import { NewProjectTag } from './ListingTags';
 import { moneyShort, deliveryLabel } from '@/lib/devpack/view';
 
 export function UnitProjectBanner({ newProject, lang }) {
@@ -29,7 +29,6 @@ export function NearbyProjects({ nearby, lang }) {
     <section className="mb-7 max-w-[62ch]" data-testid="nearby-projects">
       <div className="flex items-baseline justify-between gap-3 mb-2.5">
         <h2 className="text-[18px] font-bold tracking-head">{tr(lang, 'Proyectos nuevos cerca', 'New developments nearby', 'Lançamentos perto')}</h2>
-        <SponsoredPill lang={lang} />
       </div>
       <div className="grid gap-2.5">
         {nearby.map((p) => (
