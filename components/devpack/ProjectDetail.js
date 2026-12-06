@@ -10,6 +10,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
+import ListingDescription from '@/components/ListingDescription';
+import { amenityLabels } from '@/lib/devpack/amenities';
 import { tr, localeFor } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
 import { COUNTRY } from '@/lib/country';
@@ -226,7 +228,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
           {paras.length > 0 && (
             <>
               <h2 className="text-[18px] font-bold tracking-head mt-7 mb-2.5">{tr(lang, 'Sobre el proyecto', 'About the project', 'Sobre o projeto')}</h2>
-              {paras.map((t, i) => <p key={i} className="text-[14.5px] leading-[1.6] text-ink/80 mb-3 max-w-[62ch]">{t}</p>)}
+              <ListingDescription projectId={p.id} text={p.description} lang={lang} pClass="text-[14.5px] leading-[1.6] text-ink/80 mb-3 max-w-[62ch]" />
             </>
           )}
 
@@ -234,7 +236,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
             <>
               <h2 className="text-[18px] font-bold tracking-head mt-6 mb-2.5">{tr(lang, 'Amenities', 'Amenities', 'Comodidades')}</h2>
               <ul className="list-none p-0 m-0 flex flex-wrap gap-2">
-                {p.amenities.map((a) => <li key={a} className="text-[13px] font-medium bg-card border border-ink/30 rounded-pill px-3.5 py-[7px]">{a}</li>)}
+                {amenityLabels(p.amenities, lang).map((a) => <li key={a} className="text-[13px] font-medium bg-card border border-ink/30 rounded-pill px-3.5 py-[7px]">{a}</li>)}
               </ul>
             </>
           )}

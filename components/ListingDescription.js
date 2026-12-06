@@ -15,7 +15,8 @@ const T = {
 const split = (s) => String(s || '').split(/\n{2,}|\r?\n/).map((x) => x.trim()).filter(Boolean);
 const linkCls = 'font-semibold text-ink/75 hover:text-ink underline underline-offset-2 decoration-ink/30 disabled:opacity-60';
 
-export default function ListingDescription({ id, text, lang, pClass }) {
+// projectId = a new development's description (project page) instead of a listing's.
+export default function ListingDescription({ id, projectId, text, lang, pClass }) {
   const t = T[lang] || T.es;
   const [done, setDone] = useState({});       // lang → translated text
   const [busy, setBusy] = useState(false);
@@ -29,12 +30,12 @@ export default function ListingDescription({ id, text, lang, pClass }) {
     if (translated) { setOriginal(false); return; }
     setBusy(true); setErr(false);
     try {
-      const r = await fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, target: lang }) });
+      const r = await fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(projectId ? { project: projectId, target: lang } : { id, target: lang }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.text) throw new Error('failed');
       setDone((m) => ({ ...m, [lang]: j.text }));
       setOriginal(false);
-      track('description_translated', { property_id: id, target: lang });
+      track('description_translated', projectId ? { project_id: projectId, target: lang } : { property_id: id, target: lang });
     } catch {
       setErr(true);
     } finally {
