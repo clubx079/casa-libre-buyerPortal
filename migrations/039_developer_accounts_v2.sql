@@ -53,3 +53,5 @@ alter table public.dev_coupon_redemptions enable row level security;
 
 -- 6. approval-needed email list
 alter table public.dev_package_config add column if not exists notify_emails text[] not null default '{}';
+
+notify pgrst, 'reload schema';
