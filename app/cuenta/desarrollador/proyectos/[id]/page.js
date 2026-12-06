@@ -1,20 +1,22 @@
 'use client';
-// /cuenta/desarrollador/proyectos/[id]: edit one of my projects (GET /api/developer/projects/<id>).
+// /cuenta/desarrollador/proyectos/[id]: one of my projects in the step-by-step wizard
+// (components/developer/ProjectWizard.js). A draft opens at its first unfinished step; a project
+// already sent or live opens at the review, with every step reachable. ?paso=fotos opens a step.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import ProjectForm from '@/components/developer/ProjectForm';
+import ProjectWizard from '@/components/developer/ProjectWizard';
 import { card, btnGhost, api, useDeveloper } from '@/components/developer/DevUi';
 
 export default function EditProjectPage() {
   const [lang] = useLang();
   const { id } = useParams();
-  const { data } = useDeveloper();
-  const [state, setState] = useState({ loading: true, project: null });
-  useEffect(() => { api(`/api/developer/projects/${id}`).then((r) => setState({ loading: false, project: r.ok ? r.project : null })); }, [id]);
-  if (state.loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  const { data, loading } = useDeveloper();
+  const [state, setState] = useState({ loading: true, project: null, units: [] });
+  useEffect(() => { api(`/api/developer/projects/${id}`).then((r) => setState({ loading: false, project: r.ok ? r.project : null, units: r.ok ? r.units || [] : [] })); }, [id]);
+  if (state.loading || loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
   if (!state.project) {
     return (
       <div className={`${card} p-6 max-w-md`}>
@@ -23,5 +25,5 @@ export default function EditProjectPage() {
       </div>
     );
   }
-  return <ProjectForm key={state.project.id} lang={lang} project={state.project} numbers={data?.developer?.sales_whatsapp || []} />;
+  return <ProjectWizard key={state.project.id} lang={lang} project={state.project} units={state.units} dev={data} />;
 }
