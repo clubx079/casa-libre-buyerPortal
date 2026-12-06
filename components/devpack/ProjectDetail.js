@@ -60,7 +60,14 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
   // WhatsApp / "contact me": count the tap first, then the small form (Roland: capture the click, then the lead)
   const contact = (kind, from, unit = null) => {
     track('project_contact_click', { project_id: p.id, project_name: p.name, developer_id: p.developerId, unit_id: unit?.id || null, kind, from });
-    setAsk({ kind, from, unit });
+    // Our own count of the tap (before the form), with the id the form's lead will get: tap → form → WhatsApp.
+    const ref = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+    try {
+      const body = JSON.stringify({ kind, from, unitId: unit?.id || null, ref, page: window.location.href });
+      const url = `/api/proyectos/${p.id}/tap`;
+      if (!(navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' })))) fetch(url, { method: 'POST', body, keepalive: true }).catch(() => {});
+    } catch { /* never blocks the form */ }
+    setAsk({ kind, from, unit, ref });
   };
 
   // Location map — the same Google map as the property page, one pin on the building

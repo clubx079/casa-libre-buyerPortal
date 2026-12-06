@@ -53,7 +53,7 @@ create table if not exists public.dev_clicks (
   developer_id   uuid references public.developers(id) on delete set null,
   property_id    uuid references public.properties(id) on delete set null,
   lead_id        uuid,
-  kind           text not null check (kind in ('whatsapp', 'website', 'instagram', 'facebook', 'brochure')),
+  kind           text not null check (kind in ('whatsapp', 'website', 'instagram', 'facebook', 'brochure', 'whatsapp_tap', 'callback_tap')),
   target_url     text,
   source         text,
   platform       text not null default 'web' check (platform in ('web', 'app')),

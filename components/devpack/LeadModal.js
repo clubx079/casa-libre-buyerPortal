@@ -36,6 +36,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
     if (!open) return undefined;
     const s = readSaved();
     setName(s.name || ''); setPhone(s.phone || ''); setMessage(''); setErr(''); setDone(false); setBusy(false);
+    refRef.current = null;   // a new open = a new tap (ask.ref) = a new lead
     const t = setTimeout(() => first.current?.focus(), 60);
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -52,8 +53,10 @@ export default function LeadModal({ project: p, ask, onClose }) {
     if (phone.replace(/\D/g, '').length < 7) { setErr(tr(lang, 'Escribí un número válido.', 'Enter a valid number.', 'Digite um número válido.')); return; }
     setErr('');
     try { localStorage.setItem(SAVED, JSON.stringify({ name: name.trim(), phone: phone.trim() })); } catch { /* private mode */ }
-    // one id for this lead, carried by the WhatsApp open too (the admin's New development leads links them)
-    const ref = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+    // one id for this lead: made at the tap that opened this form (ask.ref, logged by the page), and carried by
+    // the WhatsApp open too, so the admin's New development leads links tap → form → WhatsApp.
+    // A second send from the same open form gets a fresh id (one lead row per id).
+    const ref = (!refRef.current && ask.ref) || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null);
     refRef.current = ref;
     const body = JSON.stringify({ name, phone, kind, unitId: unit?.id || null, message: message || null, source: ask.from || 'web', ref, page: window.location.href });
     track('project_lead_form_submitted', props);
