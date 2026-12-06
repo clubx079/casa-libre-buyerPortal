@@ -4,11 +4,9 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { searchListings } from '@/lib/marketplace';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
-import { decorateSearch, getLiveProjects } from '@/lib/devpack/data';
+import { getLiveProjects } from '@/lib/devpack/data';
 import { isProjectsType, searchProjects } from '@/lib/devpack/projectSearch';
 import { getUsdToLocal } from '@/lib/fx';
-import { getListingsByIds } from '@/lib/listings';
-import { placeById } from '@/lib/placeIndex';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,8 +37,6 @@ export async function POST(req) {
   }
   // seller_photo (the owner's approved profile photo) is attached after the cache.
   const r = await withSellerPhotosPage(await cachedSearch(JSON.stringify(p), p));
-  // Developer packages (after the cache, per visitor: the country switch can hide them):
-  // "Nuevo Proyecto" badge on units + the zone's "Patrocinado" top 3 first on page 1.
-  const place = p.place ? await placeById(String(p.place)).catch(() => null) : null;
-  return NextResponse.json(await decorateSearch(r, p, { place, getByIds: getListingsByIds }).catch(() => r));
+  // Development units are not ordinary listings (lib/devpack/scope.js): no badge, no sponsored units here.
+  return NextResponse.json(r);
 }

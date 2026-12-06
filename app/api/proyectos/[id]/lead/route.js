@@ -1,4 +1,6 @@
-// Project-page lead form: POST /api/proyectos/<projectId>/lead  { name, phone, kind, unitId?, message?, source? }
+// Project-page lead form: POST /api/proyectos/<projectId>/lead  { name, phone, kind, unitId?, message?, source?, ref?, page? }
+// ref = the lead id made by the page (the WhatsApp tap that follows carries it, so the admin links the two);
+// page = the project page URL (its utm_*). Who / where / device / first visit (migration 037) are saved with it.
 // No account needed. Saves the lead (dev_leads, migration 030), emails the team + info@casa-libre.com
 // and counts it in PostHog (project_lead_submitted). For kind 'whatsapp' the page opens WhatsApp
 // itself right after (through /api/proyectos/<id>/wa, which counts the tap as before).
@@ -13,6 +15,7 @@ import { getSession } from '@/lib/auth';
 import { getClientIP } from '@/lib/ip';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
+import { visitorInfo, isUuid } from '@/lib/devpack/track';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,11 +53,20 @@ export async function POST(req, { params }) {
   let session = null; try { session = getSession(); } catch { /* signed out */ }
   const platform = lead.source === 'app' ? 'app' : 'web';
 
-  // 1) keep it (the table comes with migration 030; without it the email still goes out)
-  const saved = await insert('dev_leads', [{
+  // 1) keep it (the table comes with migration 030; without it the email still goes out).
+  //    Who / where / device / first visit need migration 037 — without it the row is saved without them.
+  const row = {
+    ...(isUuid(b.ref) ? { id: b.ref } : {}),
     project_id: p.id, developer_id: p.developerId, property_id: unit?.id || null, kind: lead.kind, name: lead.name, phone: lead.phone,
     message: lead.message, source: lead.source, platform, visitor_hash: visitor, user_id: session?.uid || null,
-  }], { returning: 'minimal' }).then(() => true).catch(() => false);
+  };
+  const who = visitorInfo(req.headers, {
+    cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value,
+    userId: session?.uid, pageUrl: typeof b.page === 'string' ? b.page : null,
+  });
+  const { user_id: _u, ...track } = who;
+  const saved = await insert('dev_leads', [{ ...row, ...track }], { returning: 'minimal' }).then(() => true)
+    .catch(() => insert('dev_leads', [row], { returning: 'minimal' }).then(() => true).catch(() => false));
 
   // 2) tell the team (+ info@casa-libre.com)
   const url = `${SITE}${projectPath(p)}`;

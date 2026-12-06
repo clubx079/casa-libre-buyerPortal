@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { getListing } from '@/lib/listings';
 import { typeLabel } from '@/lib/propertyType';
 import { fmtUsd } from '@/lib/ui';
@@ -66,6 +66,8 @@ export default async function PropiedadPage({ params }) {
   // Developer packages: a unit links to its project ("Nuevo Proyecto"); a resale listing shows
   // "Proyectos nuevos cerca" (country switch + plan checked inside; never blocks the page).
   const x = await listingExtras(l).catch(() => null);
+  // A development unit has no page of its own any more: straight to its project page (owner 2026-12-06).
+  if (x?.newProject?.url) redirect(x.newProject.url);
   const devpack = x && (x.newProject || x.nearby.length) ? {
     newProject: x.newProject,
     nearby: x.nearby.map((p) => ({ id: p.id, slug: p.slug, citySlug: p.citySlug, name: p.name, zone: p.zone, photos: p.photos.slice(0, 1), developer: { brand: p.developer?.brand }, km: p.km, priceFrom: p.priceFrom, currency: p.currency, delivery: p.delivery })),

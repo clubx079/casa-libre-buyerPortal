@@ -16,7 +16,7 @@ import { COUNTRY } from '@/lib/country';
 import { inCountry } from '@/utils/gmap';
 import AuthButton from '@/components/AuthButton';
 import ShareButton from '@/components/ShareButton';
-import { STAGES, AVAILABILITY, unitsOf, availableUnits, money, deliveryLabel } from '@/lib/devpack/view';
+import { STAGES, AVAILABILITY, unitsOf, availableUnits, money, deliveryLabel, goHref } from '@/lib/devpack/view';
 import { DevLogo, bedsLabel } from './ui';
 import LeadModal from './LeadModal';
 import ProjectSearchCard from './ProjectSearchCard';
@@ -315,8 +315,8 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
             )}
             {links.length > 0 && (
               <div className="mt-4 pt-3.5 border-t border-ink/12 flex flex-wrap justify-center gap-x-5 gap-y-2">
-                {links.map(([label, href, kind]) => (
-                  <a key={kind} href={href} target="_blank" rel="noopener noreferrer nofollow" onClick={() => track('project_link_click', { project_id: p.id, link: kind })}
+                {links.map(([label, , kind]) => (
+                  <a key={kind} href={goHref(p, kind)} target="_blank" rel="noopener nofollow" onClick={() => track('project_link_click', { project_id: p.id, link: kind })}
                     className="text-[12.5px] font-semibold underline underline-offset-2 decoration-ink/30 hover:decoration-ink">{label}</a>
                 ))}
               </div>

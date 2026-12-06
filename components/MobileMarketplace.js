@@ -20,7 +20,6 @@ import { COUNTRY } from '@/lib/country';
 import { CATEGORIES } from '@/lib/zoning/categories';
 import ZoningMapToggle, { useZoningOverlay } from '@/components/ZoningMapToggle';
 import VerifiedTag from '@/components/VerifiedTag';
-import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import { ProjectSearchCardMobile, projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
 import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
@@ -750,7 +749,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
                 {priceSub(l) && <div className="text-[13px] font-medium text-ink/50">{priceSub(l)}</div>}
                 <div className="text-[15px] font-bold mt-1.5 line-clamp-1">{title(l)}</div>
                 <div className="text-[13px] text-ink/55 mt-0.5 line-clamp-1">{meta(l)}</div>
-                <ListingTags l={l} lang={lang} />
+                
                 {l.user_published && !l.newProject && (l.seller_photo
                   ? (
                     // The seller's approved profile photo inside the same chip (lib/sellerPhotos.js).

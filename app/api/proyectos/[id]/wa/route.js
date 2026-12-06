@@ -1,4 +1,5 @@
-// WhatsApp enquiry: GET /api/proyectos/<projectId>/wa?unidad=<propertyId>&desde=<web|app|map|listing|…>
+// WhatsApp enquiry: GET /api/proyectos/<projectId>/wa?unidad=<propertyId>&desde=<web|app|map|listing|…>&ref=<leadId>
+// Also logs who / from where (dev_clicks kind 'whatsapp', migration 037; ref = the form just filled in).
 // No account needed. Counts the tap (dev_enquiries + PostHog), picks the next of the developer's
 // sales numbers (round robin, up to the plan's maxWhatsapp) and redirects to wa.me with a ready
 // message naming the project and the unit.
@@ -11,6 +12,8 @@ import { planByCode, pickWaNumber, waMessage, waUrl } from '@/lib/devpack/core';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { getClientIP } from '@/lib/ip';
+import { getSession } from '@/lib/auth';
+import { visitorInfo, isUuid } from '@/lib/devpack/track';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +36,8 @@ export async function GET(req, { params }) {
   const pick = pickWaNumber(dev?.sales_whatsapp, dev?.wa_rotation || 0, plan?.maxWhatsapp || 1);
   if (!pick.number) return NextResponse.redirect(new URL(projectPath(p), publicOrigin(req)), 302);
 
-  const url = `${SITE}${projectPath(p)}?utm_source=casa-libre&utm_medium=whatsapp&utm_campaign=developer_project`;
+  const url = `${SITE}${projectPath(p)}?utm_source=casa-libre&utm_medium=whatsapp&utm_campaign=new_development&utm_content=${encodeURIComponent(p.slug)}`;
+  const ref = isUuid(sp.get('ref')) ? sp.get('ref') : null;
   const text = waMessage({ projectName: p.name, unit: unit && { label: unit.label, type: unit.type, m2: unit.m2 }, url });
   const ua = req.headers.get('user-agent') || '';
   const counted = !BOT.test(ua) || from === 'app';
@@ -46,6 +50,14 @@ export async function GET(req, { params }) {
       project_id: p.id, property_id: unit?.id || null, developer_id: p.developerId, whatsapp_to: pick.number,
       source: from, platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor,
     }], { returning: 'minimal' }).catch(() => {});
+    // who / where (migration 037; skipped quietly without it)
+    let session = null; try { session = getSession(); } catch { /* signed out */ }
+    const who = visitorInfo(req.headers, { cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value, userId: session?.uid });
+    await insert('dev_clicks', [{
+      project_id: p.id, developer_id: p.developerId, property_id: unit?.id || null, lead_id: ref, kind: 'whatsapp',
+      target_url: `wa.me/${pick.number}`, source: from, platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor, ...who,
+    }], { returning: 'minimal' }).catch(() => {});
+    if (ref) await update('dev_leads', `id=eq.${ref}&whatsapp_opened_at=is.null`, { whatsapp_opened_at: new Date().toISOString() }, { returning: 'minimal' }).catch(() => {});
     if (PH_KEY) {
       await fetch(`${PH_HOST}/capture/`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

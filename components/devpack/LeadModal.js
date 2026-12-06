@@ -26,6 +26,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   const first = useRef(null);
+  const refRef = useRef(null);      // this lead's id (also sent with the WhatsApp open)
   const open = !!ask;
   const kind = ask?.kind || 'whatsapp';
   const unit = ask?.unit || null;
@@ -51,13 +52,16 @@ export default function LeadModal({ project: p, ask, onClose }) {
     if (phone.replace(/\D/g, '').length < 7) { setErr(tr(lang, 'Escribí un número válido.', 'Enter a valid number.', 'Digite um número válido.')); return; }
     setErr('');
     try { localStorage.setItem(SAVED, JSON.stringify({ name: name.trim(), phone: phone.trim() })); } catch { /* private mode */ }
-    const body = JSON.stringify({ name, phone, kind, unitId: unit?.id || null, message: message || null, source: ask.from || 'web' });
+    // one id for this lead, carried by the WhatsApp open too (the admin's New development leads links them)
+    const ref = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+    refRef.current = ref;
+    const body = JSON.stringify({ name, phone, kind, unitId: unit?.id || null, message: message || null, source: ask.from || 'web', ref, page: window.location.href });
     track('project_lead_form_submitted', props);
     if (kind === 'whatsapp') {
       // open WhatsApp inside the tap (popup blockers) and let the lead POST finish in the background
       fetch(`/api/proyectos/${p.id}/lead`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
-      const w = window.open(waHref(p, unit, 'form'), '_blank', 'noopener');
-      if (!w) window.location.href = waHref(p, unit, 'form');
+      const w = window.open(waHref(p, unit, 'form', ref), '_blank', 'noopener');
+      if (!w) window.location.href = waHref(p, unit, 'form', ref);
       setDone(true);
       return;
     }
@@ -99,7 +103,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
                 : tr(lang, 'Si WhatsApp no se abrió, tocá el botón.', 'If WhatsApp did not open, tap the button.', 'Se o WhatsApp não abriu, toque no botão.')}
             </p>
             {kind === 'whatsapp' && (
-              <a href={waHref(p, unit, 'form')} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-center gap-2 w-full h-[48px] text-white rounded-pill font-semibold text-[15px] mb-3.5 active:translate-x-[2px] active:translate-y-[2px]" style={{ background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' }}>
+              <a href={waHref(p, unit, 'form', refRef.current)} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-center gap-2 w-full h-[48px] text-white rounded-pill font-semibold text-[15px] mb-3.5 active:translate-x-[2px] active:translate-y-[2px]" style={{ background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' }}>
                 <WaIcon className="w-[19px] h-[19px]" />{tr(lang, 'Abrir WhatsApp', 'Open WhatsApp', 'Abrir WhatsApp')}
               </a>
             )}

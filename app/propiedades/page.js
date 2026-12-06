@@ -5,10 +5,9 @@ import { placeById } from '@/lib/placeIndex';
 import { searchBounds } from '@/lib/areaGeom';
 import { roundArea } from '@/lib/mapArea';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
-import { decorateSearch, getLiveProjects } from '@/lib/devpack/data';
+import { getLiveProjects } from '@/lib/devpack/data';
 import { isProjectsType, searchProjects } from '@/lib/devpack/projectSearch';
 import { getUsdToLocal } from '@/lib/fx';
-import { getListingsByIds } from '@/lib/listings';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { zoningEnabled } from '@/lib/zoning/categories';
@@ -66,14 +65,8 @@ export default async function PropiedadesPage({ searchParams }) {
   ]);
   // Sellers' approved profile photos, attached after the cache (lib/sellerPhotos.js).
   const [dPhotos, mPhotos] = await Promise.all([withSellerPhotosPage(dCached), withSellerPhotosPage(mCached)]);
-  // Developer packages: "Nuevo Proyecto" badges + the zone's "Patrocinado" top 3 (per visitor, after the cache).
-  let pickedPlace = null;
-  if (initialPlace) { try { pickedPlace = await placeById(initialPlace); } catch { /* none */ } }
-  const sp = { q: initialQuery, place: initialPlace, page: 1 };
-  let [dRes, mRes] = await Promise.all([
-    decorateSearch(dPhotos, { ...sp, op: initialOp }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => dPhotos),
-    decorateSearch(mPhotos, { ...sp, op: initialOp === 'alquiler' ? 'alquiler' : 'venta' }, { place: pickedPlace, getByIds: getListingsByIds }).catch(() => mPhotos),
-  ]);
+  // Development units are not ordinary listings (lib/devpack/scope.js): no badge, no sponsored units.
+  let dRes = dPhotos, mRes = mPhotos;
   // ?type=proyectos: the first page is the developments (lib/devpack/projectSearch.js)
   if (isProjectsType(initialType)) {
     const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);
