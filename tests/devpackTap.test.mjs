@@ -26,3 +26,10 @@ test('the page logs the tap with the id the form lead will reuse', () => {
   assert.match(r, /kind, target_url: null/);
   assert.match(r, /BOT\.test\(ua\)/);
 });
+
+test('contact card: no "I would rather be contacted" button; a Website button only when the developer has one', () => {
+  const pd = read('../components/devpack/ProjectDetail.js');
+  assert.doesNotMatch(pd, /contact\('callback'/);
+  assert.match(pd, /\{d\?\.website && \(\s*<a href=\{goHref\(p, 'website'\)\}/);
+  assert.doesNotMatch(pd, /d\?\.website && \[tr\(lang, 'Sitio web'/);   // not repeated in the small links row
+});

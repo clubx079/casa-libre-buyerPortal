@@ -124,7 +124,6 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
   const at = Math.max(0, STAGE_ORDER.indexOf(p.stage));
   const paras = String(p.description || '').split(/\n{2,}|\r?\n/).map((s) => s.trim()).filter(Boolean);
   const links = [
-    d?.website && [tr(lang, 'Sitio web', 'Website', 'Site'), d.website, 'website'],
     d?.instagram && ['Instagram', d.instagram, 'instagram'],
     d?.facebook && ['Facebook', d.facebook, 'facebook'],
   ].filter(Boolean);
@@ -313,10 +312,15 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
               style={{ background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' }}>
               <WaGlyph /> WhatsApp
             </button>
-            <button type="button" onClick={() => contact('callback', 'card')}
-              className="mt-3.5 w-full flex items-center justify-center px-3 py-2.5 rounded-pill border border-ink bg-card text-[13.5px] font-medium hover:bg-paper transition-colors">
-              {tr(lang, 'Prefiero que me contacten', 'I’d rather be contacted', 'Prefiro que entrem em contato')}
-            </button>
+            {/* Developer's website (owner 2026-12-06: replaces "I'd rather be contacted"; only when there is one).
+                Through /api/proyectos/<id>/go: the visit is logged and the link carries our UTM tags. */}
+            {d?.website && (
+              <a href={goHref(p, 'website')} target="_blank" rel="noopener nofollow" onClick={() => track('project_link_click', { project_id: p.id, link: 'website' })}
+                className="mt-3.5 w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-pill border border-ink bg-card text-[13.5px] font-medium hover:bg-paper transition-colors">
+                {tr(lang, 'Visitar sitio web', 'Visit website', 'Visitar site')}
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
             {p.brochure && (
               <a href={`/api/proyectos/${p.id}/brochure`} target="_blank" rel="noopener noreferrer" className="mt-2.5 w-full flex items-center justify-center px-3 py-2.5 rounded-pill border border-ink bg-card text-[13.5px] font-medium hover:bg-paper">
                 {tr(lang, 'Descargar folleto', 'Download brochure', 'Baixar folheto')}
