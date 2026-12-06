@@ -1,8 +1,9 @@
 // My projects: GET list · POST create a draft (plan limit: Proyecto 1, Destacado 3 — a project
-// over the limit is refused with an upgrade offer).
+// over the limit is refused with an upgrade offer; no paid plan → 'no_plan' 402).
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
 import { projectLimitFor, getProjectsOf, getUnitsOf, uniqueProjectSlug } from '@/lib/devpack/account';
 import { parseProject, saveProjectRow } from '@/lib/devpack/projectInput';
+import { planGate } from '@/lib/devpack/projectWizard';
 import { insert } from '@/lib/db';
 import { COUNTRY } from '@/lib/country';
 
@@ -22,9 +23,11 @@ export async function POST(req) {
   const ctx = await devContext('approved');
   if (ctx.res) return ctx.res;
   const lim = await projectLimitFor(ctx.developer);
-  if (!lim.sub) return fail('no_plan', 402);
+  // the plan must be paid before the first project (an 'incomplete' subscription is not)
+  if (planGate(lim.sub) !== 'ok') return fail('no_plan', 402, { plan: lim.sub?.plan_code || null, status: lim.sub?.status || null });
   if (!lim.check.ok) return fail(lim.check.error, 409, { limit: lim.check.limit, plan: lim.plan?.code, upgrade: lim.check.upgrade });
-  const { row, errors } = parseProject(await readJson(req), COUNTRY);
+  // the wizard creates the draft after step 2 (basics + location); the rest is checked on "Send for review"
+  const { row, errors } = parseProject(await readJson(req), COUNTRY, { draft: true });
   if (errors.length) return fail('invalid', 400, { fields: errors });
   const [p] = await saveProjectRow((r) => insert('projects', [r]), { ...row, developer_id: ctx.developer.id, slug: await uniqueProjectSlug(row.city_slug, row.name), status: 'draft' });
   return json({ ok: true, project: p, left: lim.check.left - 1 }, 201);
