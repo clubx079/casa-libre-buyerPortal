@@ -24,7 +24,7 @@ import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import { ProjectSearchCardMobile, projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
 import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
-import { SlidersIcon } from '@/components/MoreFilters';
+import { SlidersIcon, usePreviewCount, draftBody } from '@/components/MoreFilters';
 import { MORE_DEFAULTS, MORE_OPTIONS, optLabel, moreParams, moreCount, txt as moreTxt } from '@/lib/moreFilters';
 import { StickyAppBadges } from '@/components/AppBadges';
 import AuthButton from '@/components/AuthButton';
@@ -157,12 +157,12 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   const reqRef = useRef(0);
   const firstRun = useRef(true); // initial page is SSR'd → don't refetch on mount
 
-  const priceBoundsFor = () => {
-    if (priceF === 'all') return {};
+  const priceBoundsFor = (pf = priceF) => {
+    if (pf === 'all') return {};
     const bands = mode === 'alquiler'
       ? { p1: { priceMax: 500 }, p2: { priceMin: 500, priceMax: 1000 }, p3: { priceMin: 1000, priceMax: 2000 }, p4: { priceMin: 2000 } }
       : { p1: { priceMax: 80000 }, p2: { priceMin: 80000, priceMax: 200000 }, p3: { priceMin: 200000, priceMax: 400000 }, p4: { priceMin: 400000 } };
-    return bands[priceF] || {};
+    return bands[pf] || {};
   };
   const searchBody = (pageN) => ({ op: mode, type: typeF === 'all' ? undefined : typeF, beds: bedF === 'all' ? undefined : bedF, q: q || undefined, place: placeId || undefined, barrio: barrioF === 'all' ? undefined : barrioF, seller: sellerF === 'all' ? undefined : sellerF, height: heightF === 'all' ? undefined : heightF, sort, page: pageN, pageSize: PER_PAGE, ...priceBoundsFor(), ...moreQ, ...(area || {}) });
   const pinsUrl = () => {
@@ -289,6 +289,22 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   // a row of the "More filters" options (tap the chosen one again → any)
   const MoreRow = ({ k }) => <div className="flex flex-wrap gap-2.5">{MORE_OPTIONS[k].filter((o) => o[0] !== 'all').map((o) => <Pill key={o[0]} label={optLabel(o, lang)} on={more[k] === o[0]} onClick={() => setMore({ ...more, [k]: more[k] === o[0] ? 'all' : o[0] })} />)}</div>;
   const nf = (x) => x.toLocaleString(loc(lang));
+  // The Filters sheet edits a DRAFT: nothing changes in the results until "Show …" (closing drops it).
+  const [draft, setDraft] = useState(null);
+  const openFilters = () => { setDraft({ typeF, priceF, bedF, barrioF, sellerF, heightF, more }); setFiltersOpen(true); };
+  const closeFilters = () => { setFiltersOpen(false); setDraft(null); };
+  const applyFilters = () => {
+    if (draft) { setTypeF(draft.typeF); setPriceF(draft.priceF); setBedF(draft.bedF); setBarrioF(draft.barrioF); setSellerF(draft.sellerF); setHeightF(draft.heightF); setMore(draft.more); }
+    closeFilters();
+  };
+  // the search body the draft would send (for its result count on the Show button)
+  const draftSearch = (s) => {
+    const live = { ...searchBody(1), priceMin: undefined, priceMax: undefined, ...priceBoundsFor(s.priceF) };
+    const b = draftBody(live, s.more, { projects: s.typeF === PROJECTS_TYPE, height: s.heightF });
+    return { ...b, type: s.typeF === 'all' ? undefined : s.typeF, beds: s.bedF === 'all' ? undefined : s.bedF, barrio: s.barrioF === 'all' ? undefined : s.barrioF, seller: s.sellerF === 'all' ? undefined : s.sellerF };
+  };
+  const draftCount = usePreviewCount(filtersOpen && draft ? draftSearch(draft) : null);
+  const liveCount = count;
 
   // lazy feature images for visible cards
   const ensureImages = useCallback(async (ids) => {
@@ -658,22 +674,15 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
       {/* FILTER ROW */}
       <div className="pb-3 overflow-x-auto no-scrollbar">
         <div className="flex gap-2 px-4 w-max">
-          <button onClick={() => setFiltersOpen(true)} className={`shrink-0 flex items-center gap-2 border-[1.5px] rounded-pill h-10 pl-4 ${activeCount ? 'bg-ink text-paper border-ink pr-2' : 'bg-card border-ink/30 text-ink pr-4'}`}>
+          <button onClick={openFilters} className={`shrink-0 flex items-center gap-2 border-[1.5px] rounded-pill h-10 pl-4 ${activeCount ? 'bg-ink text-paper border-ink pr-2' : 'bg-card border-ink/30 text-ink pr-4'}`}>
             <SlidersIcon /><span className="text-[14px] font-bold">{X.filters}</span>
             {activeCount ? <span className="min-w-[20px] h-5 rounded-full bg-paper text-ink flex items-center justify-center px-[5px] font-mono text-[11px]">{activeCount}</span> : null}
           </button>
           {[[X.type, typeF !== 'all', typeF !== 'all' ? typePillLabel(typeF, lang) : X.type], [X.price, priceF !== 'all', priceF !== 'all' ? (buckets.find((b) => b.k === priceF)?.l || X.price) : X.price], [X.beds, bedF !== 'all', bedF !== 'all' ? `${bedF}+` : X.beds]].map(([base, on, label], i) => (
-            <button key={i} onClick={() => setFiltersOpen(true)} className={`shrink-0 flex items-center gap-1.5 border-[1.5px] rounded-pill h-10 pl-4 pr-3 ${on ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/30 text-ink'}`}>
+            <button key={i} onClick={openFilters} className={`shrink-0 flex items-center gap-1.5 border-[1.5px] rounded-pill h-10 pl-4 pr-3 ${on ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/30 text-ink'}`}>
               <span className="text-[14px] font-medium">{label}</span><span className="text-[11px] opacity-70">▾</span>
             </button>
           ))}
-          {/* quick "Verified" button (Roland: "a quick button and you just click it and you can see all the verified sellers") */}
-          {!isProjects && (
-            <button onClick={() => setMore({ ...more, verified: !more.verified })} aria-pressed={more.verified} className={`shrink-0 flex items-center gap-1.5 border-[1.5px] rounded-pill h-10 px-4 ${more.verified ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/30 text-ink'}`}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-              <span className="text-[14px] font-medium">{moreTxt('verifiedQuick', lang)}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -781,13 +790,21 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
       )}
 
       {/* FILTERS BOTTOM SHEET */}
-      {filtersOpen && (
-        <div className="fixed inset-0 z-[500] bg-ink/40 flex items-end" onClick={() => setFiltersOpen(false)}>
+      {filtersOpen && draft && (() => {
+        const upd = (k) => (v) => setDraft((x) => ({ ...x, [k]: v }));
+        const { typeF, priceF, bedF, barrioF, sellerF, heightF, more } = draft;
+        const setTypeF = upd('typeF'), setPriceF = upd('priceF'), setBedF = upd('bedF'), setBarrioF = upd('barrioF'), setSellerF = upd('sellerF'), setHeightF = upd('heightF'), setMore = upd('more');
+        const isProjects = typeF === PROJECTS_TYPE;
+        const MoreRow = ({ k }) => <div className="flex flex-wrap gap-2.5">{MORE_OPTIONS[k].filter((o) => o[0] !== 'all').map((o) => <Pill key={o[0]} label={optLabel(o, lang)} on={more[k] === o[0]} onClick={() => setMore({ ...more, [k]: more[k] === o[0] ? 'all' : o[0] })} />)}</div>;
+        const clearAll = () => setDraft({ typeF: 'all', priceF: 'all', bedF: 'all', barrioF: 'all', sellerF: 'all', heightF: 'all', more: { ...MORE_DEFAULTS } });
+        const count = draftCount ?? liveCount;
+        return (
+        <div className="fixed inset-0 z-[500] bg-ink/40 flex items-end" onClick={closeFilters}>
           <div className="w-full bg-paper rounded-t-[24px] max-h-[88vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-center pt-2 pb-1"><div className="w-[42px] h-[5px] rounded-full bg-ink/12" /></div>
             <div className="flex items-center justify-between px-5 pb-1">
               <div className="text-[22px] font-bold">{X.filters}</div>
-              <button onClick={() => setFiltersOpen(false)} className="border-[1.5px] border-ink/30 rounded-pill px-[18px] py-2 text-[14px] font-medium">{X.close}</button>
+              <button onClick={closeFilters} className="border-[1.5px] border-ink/30 rounded-pill px-[18px] py-2 text-[14px] font-medium">{X.close}</button>
             </div>
             <div className="px-5 overflow-y-auto flex-1 pb-3">
               <Section>{X.propType}</Section>
@@ -829,11 +846,12 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             </div>
             <div className="flex gap-3 p-5 pb-8 border-t border-ink/8">
               <button onClick={clearAll} className="flex-1 py-3.5 rounded-pill border-[1.5px] border-ink text-[15px] font-medium">{X.clearAll}</button>
-              <button onClick={() => setFiltersOpen(false)} className="flex-[2] py-3.5 rounded-pill bg-ink text-paper text-[15px] font-bold shadow-hard-soft">{X.show} {nf(count)} {X.propsWord}</button>
+              <button onClick={applyFilters} className="flex-[2] py-3.5 rounded-pill bg-ink text-paper text-[15px] font-bold shadow-hard-soft">{X.show} {nf(count)} {X.propsWord}</button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

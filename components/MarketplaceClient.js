@@ -119,9 +119,9 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   // developments themselves (lib/devpack/projectSearch.js), each opening its own project page
   const projectsOn = useDevpackVisible();
   const [priceF, setPriceF] = useState('all');
-  const [bedF, setBedF] = useState('all');
-  // "More filters" (the sliders button, lib/moreFilters.js) + the quick "Verified" button
+  // "Filters" (the sliders button, lib/moreFilters.js): bedrooms, verified and the rest live in its panel
   const [more, setMore] = useState(MORE_DEFAULTS);
+  const bedF = more.beds && more.beds !== 'all' ? `b${more.beds}` : 'all';
   const isProjects = typeF === PROJECTS_TYPE;
   const moreQ = moreParams(more, { projects: isProjects });
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
@@ -215,13 +215,11 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     if (isRent) return priceF === 'p1' ? { priceMax: 500 } : priceF === 'p2' ? { priceMin: 500, priceMax: 1000 } : { priceMin: 1000 };
     return priceF === 'p1' ? { priceMax: 100000 } : priceF === 'p2' ? { priceMin: 100000, priceMax: 200000 } : { priceMin: 200000 };
   };
-  const bedsParam = bedF === 'all' ? undefined : bedF.replace(/\D/g, '');
-  const searchBody = (pageN) => ({ op: filter, type: typeF === 'all' ? undefined : typeF, beds: bedsParam, q: query || undefined, place: placeId || undefined, height: heightF === 'all' ? undefined : heightF, sort: sortBy, page: pageN, pageSize: PER_PAGE, ...priceBounds(), ...moreQ, ...(area || {}) });
+  const searchBody = (pageN) => ({ op: filter, type: typeF === 'all' ? undefined : typeF, q: query || undefined, place: placeId || undefined, height: heightF === 'all' ? undefined : heightF, sort: sortBy, page: pageN, pageSize: PER_PAGE, ...priceBounds(), ...moreQ, ...(area || {}) });
   const pinsUrl = () => {
     const p = new URLSearchParams();
     if (filter !== 'all') p.set('op', filter);
     if (typeF !== 'all') p.set('type', typeF);
-    if (bedsParam) p.set('beds', bedsParam);
     if (query) p.set('q', query);
     if (placeId) p.set('place', placeId);
     if (heightF !== 'all') p.set('height', heightF);
@@ -802,19 +800,9 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
         <select value={priceF} onChange={(e) => setPriceF(e.target.value)} className={selCls}>
           {Object.entries(prices).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select value={bedF} onChange={(e) => setBedF(e.target.value)} className={selCls}>
-          {Object.entries(m.beds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        {/* quick "Verified" button (Roland: "a quick button and you just click it and you can see all the verified sellers") */}
-        {!isProjects && (
-          <button type="button" onClick={() => setMore({ ...more, verified: !more.verified })} aria-pressed={more.verified} className={`${chipCls(more.verified)} inline-flex items-center gap-1.5`}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-            {moreTxt('verifiedQuick', lang)}
-          </button>
-        )}
-        {/* "Filters" (sliders icon) → the drop-down with every other filter; zoning lives there now */}
-        <MoreFilters lang={lang} value={more} onChange={setMore} projects={isProjects} height={heightF} setHeight={setHeightF}
-          zoning={zoningOn && !isProjects ? CATEGORIES.filter((c) => c.id !== 'otro') : null} count={count} />
+        {/* "Filters" (sliders icon) → bedrooms, verified sellers, zoning and the rest; applied on "Show results" */}
+        <MoreFilters lang={lang} value={more} onApply={(d, h) => { setMore(d); setHeightF(h); }} projects={isProjects} height={heightF}
+          zoning={zoningOn && !isProjects ? CATEGORIES.filter((c) => c.id !== 'otro') : null} baseBody={searchBody(1)} />
         {/* view toggle — mockup .view-toggle, right-aligned, mobile only */}
         <div className="ml-auto md:hidden inline-flex items-center border-[1.5px] border-ink rounded-pill p-[3px] bg-card">
           {[['list', m.listView], ['map', m.mapView]].map(([v, label]) => (

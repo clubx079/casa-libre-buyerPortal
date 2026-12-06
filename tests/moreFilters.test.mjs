@@ -48,3 +48,20 @@ test('developments: stage, delivery year and developer filters', () => {
   assert.deepEqual(ids({ delivery: '2028+' }), ['c']);
   assert.deepEqual(ids({ developer: 'nandu obras' }), ['a']);
 });
+
+test('bedrooms live in the Filters panel too (listings and developments)', () => {
+  const m = { ...MORE_DEFAULTS, beds: '3' };
+  assert.deepEqual(moreParams(m), { beds: '3' });
+  assert.deepEqual(moreParams(m, { projects: true }), { beds: '3' });
+  assert.equal(moreCount(m), 1);
+  assert.equal(moreCount(m, { projects: true }), 1);
+});
+
+test('a draft preview swaps the applied panel filters for the draft ones', async () => {
+  const { MORE_PARAM_KEYS } = await import('../lib/moreFilters.js');
+  const applied = { op: 'venta', q: 'centro', beds: '2', verified: '1', height: 'h3', page: 1 };
+  const out = { ...applied };
+  for (const k of MORE_PARAM_KEYS) delete out[k];
+  Object.assign(out, moreParams({ ...MORE_DEFAULTS, baths: '2' }));
+  assert.deepEqual(out, { op: 'venta', q: 'centro', page: 1, baths: '2' });
+});
