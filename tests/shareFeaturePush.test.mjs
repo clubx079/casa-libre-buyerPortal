@@ -20,7 +20,7 @@ const user = (id, extra = {}) => ({ id, email: `${id}@mail.com`, full_name: id, 
 test('wording: owner vs everyone else, Spanish by default', () => {
   assert.deepEqual(sharePushMessage(null, true), { ...SHARE_PUSH_TEXT.es.owner, url: '/my-listings' });
   assert.deepEqual(sharePushMessage('en', false), { ...SHARE_PUSH_TEXT.en.other, url: '/(tabs)' });
-  assert.equal(sharePushMessage('xx', true).title, 'Nuevo: botón Compartir 📤');
+  assert.equal(sharePushMessage('xx', true).title, 'Nuevo: botón Compartir');
   assert.equal(SHARE_PUSH_TEXT.en.owner.body, 'You can now share your property on WhatsApp, Instagram and Facebook with one tap, from My listings.');
 });
 
