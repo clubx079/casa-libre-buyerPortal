@@ -99,8 +99,8 @@ export default function LeadModal({ project: p, ask, onClose }) {
                 : tr(lang, 'Si WhatsApp no se abrió, tocá el botón.', 'If WhatsApp did not open, tap the button.', 'Se o WhatsApp não abriu, toque no botão.')}
             </p>
             {kind === 'whatsapp' && (
-              <a href={waHref(p, unit, 'form')} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-center gap-2 w-full h-[48px] bg-[#1f6b3a] text-white rounded-pill font-semibold text-[15px] mb-2.5">
-                <WaIcon />{tr(lang, 'Abrir WhatsApp', 'Open WhatsApp', 'Abrir WhatsApp')}
+              <a href={waHref(p, unit, 'form')} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-center gap-2 w-full h-[48px] text-white rounded-pill font-semibold text-[15px] mb-3.5 active:translate-x-[2px] active:translate-y-[2px]" style={{ background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' }}>
+                <WaIcon className="w-[19px] h-[19px]" />{tr(lang, 'Abrir WhatsApp', 'Open WhatsApp', 'Abrir WhatsApp')}
               </a>
             )}
             <button type="button" onClick={onClose} className="w-full h-[44px] border border-ink rounded-pill text-[14.5px] font-semibold">{tr(lang, 'Volver al proyecto', 'Back to the project', 'Voltar ao projeto')}</button>
@@ -127,8 +127,8 @@ export default function LeadModal({ project: p, ask, onClose }) {
               </label>
             )}
             {err && <p className="text-[13px] text-[#8a2c22]" role="alert">{err}</p>}
-            <button type="submit" disabled={busy} className={`flex items-center justify-center gap-2 w-full h-[50px] rounded-pill font-semibold text-[15.5px] disabled:opacity-60 ${kind === 'whatsapp' ? 'bg-[#1f6b3a] text-white' : 'bg-ink text-paper'}`}>
-              {kind === 'whatsapp' && <WaIcon />}
+            <button type="submit" disabled={busy} className={`flex items-center justify-center gap-2 w-full h-[50px] rounded-pill font-semibold text-[15.5px] disabled:opacity-60 ${kind === 'whatsapp' ? 'text-white active:translate-x-[2px] active:translate-y-[2px]' : 'bg-ink text-paper'}`} style={kind === 'whatsapp' ? { background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' } : undefined}>
+              {kind === 'whatsapp' && <WaIcon className="w-[19px] h-[19px]" />}
               {busy ? '…' : kind === 'whatsapp' ? tr(lang, 'Continuar a WhatsApp', 'Continue to WhatsApp', 'Continuar no WhatsApp') : tr(lang, 'Enviar', 'Send', 'Enviar')}
             </button>
             <p className="text-[11.5px] text-ink/45 leading-snug">
