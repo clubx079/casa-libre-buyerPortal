@@ -164,7 +164,7 @@ test('website button is a direct followed (dofollow) link with UTM; click counte
   assert.match(src, /send\(ad, 'click', listing, 'site'\)/);
   assert.match(src, /href=\{via\(ad\.go\.wa\)\}[^>]*rel="noopener sponsored nofollow"/);
   const page = readFileSync(new URL('../app/propiedad/[slug]/page.js', import.meta.url), 'utf8');
-  assert.match(page, /<PropertyDetailView l=\{l\} url=\{url\} ads=\{ads\} \/>/);
+  assert.match(page, /<PropertyDetailView l=\{l\} url=\{url\}[^>]*\bads=\{ads\} \/>/);
 });
 
 test('deviceOf reads the device family from the user agent', () => {
