@@ -1,6 +1,8 @@
 // Stripe webhooks for developer subscriptions (lib/devpack/billing.js handleStripeEvent).
 // Endpoint secret: STRIPE_DEVPACK_WEBHOOK_SECRET (whsec_…), else STRIPE_WEBHOOK_SECRET.
-// Events: invoice.paid, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted.
+// Events: invoice.paid, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted,
+// payment_intent.succeeded (plan upgrades: the prorated difference). Add that last one to the endpoint
+// in the Stripe dashboard (test + live).
 import { NextResponse } from 'next/server';
 import { stripe, handleStripeEvent } from '@/lib/devpack/billing';
 

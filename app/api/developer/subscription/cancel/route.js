@@ -1,5 +1,6 @@
-// Cancel the plan at the end of the paid period — only after the minimum commitment.
-// Extras switch off at period end; the units stay listed as normal listings.
+// Cancel the plan at the end of the paid period — only after the minimum commitment (else 409
+// { error: 'min_term', until }). The paid extras switch off at period end; the projects stay on the
+// Developments pages. The developer gets the "cancel scheduled" email.
 import { devContext, json, fail } from '@/lib/devpack/http';
 import { cancelSubscription } from '@/lib/devpack/billing';
 import { getSubscriptions } from '@/lib/devpack/account';
