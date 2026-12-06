@@ -3,7 +3,7 @@
 // useDeveloper() — the signed-in developer's state from GET /api/developer.
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { tr, localeFor } from '@/lib/i18n';
 
 // One fetch per page; reload() after an action.
@@ -41,6 +41,16 @@ export const ERR = (lang, code, x = {}) => ({
   too_big: tr(lang, 'El archivo es demasiado grande.', 'The file is too large.', 'O arquivo é grande demais.'),
   min_term: tr(lang, 'Todavía no termina tu plazo mínimo.', 'Your minimum term has not ended yet.', 'Seu prazo mínimo ainda não terminou.'),
   zone_required: tr(lang, 'Elegí la zona patrocinada.', 'Choose the sponsored zone.', 'Escolha a zona patrocinada.'),
+  zone_full: tr(lang, 'Esa zona ya tiene 3 proyectos patrocinados. Elegí otra zona.', 'That zone already has 3 sponsored projects. Choose another zone.', 'Essa zona já tem 3 projetos patrocinados. Escolha outra zona.'),
+  card_declined: tr(lang, 'La tarjeta no se pudo cobrar. No cambió nada: probá con otra tarjeta.', 'The card could not be charged. Nothing changed: try another card.', 'Não foi possível cobrar o cartão. Nada mudou: tente outro cartão.'),
+  stripe_failed: tr(lang, 'El pago no está disponible en este momento. No cambió nada: probá de nuevo en unos minutos.', 'Payment is not available right now. Nothing changed: try again in a few minutes.', 'O pagamento não está disponível agora. Nada mudou: tente de novo em alguns minutos.'),
+  payments_unavailable: tr(lang, 'Los pagos con tarjeta no están disponibles ahora.', 'Card payments are not available right now.', 'Pagamentos com cartão indisponíveis agora.'),
+  past_due: tr(lang, 'Primero tiene que cobrarse el pago pendiente de tu plan.', 'The pending payment of your plan has to go through first.', 'Primeiro o pagamento pendente do seu plano precisa ser cobrado.'),
+  canceling: tr(lang, 'Tu plan está terminando: elegí un plan nuevo cuando termine.', 'Your plan is ending: choose a new plan when it ends.', 'Seu plano está terminando: escolha um novo plano quando terminar.'),
+  upgrade_pending: tr(lang, 'Ya pediste este cambio: estamos esperando la transferencia.', 'You already asked for this change: we are waiting for the transfer.', 'Você já pediu esta mudança: estamos aguardando a transferência.'),
+  plan_unavailable: tr(lang, 'Ese plan no está disponible.', "That plan isn't available.", 'Esse plano não está disponível.'),
+  not_paid: tr(lang, 'El pago no se completó. No cambió nada.', "The payment wasn't completed. Nothing changed.", 'O pagamento não foi concluído. Nada mudou.'),
+  too_many: tr(lang, `Tu nuevo plan permite ${x.limit} ${x.limit === 1 ? 'proyecto' : 'proyectos'}.`, `Your new plan allows ${x.limit} ${x.limit === 1 ? 'project' : 'projects'}.`, `Seu novo plano permite ${x.limit} ${x.limit === 1 ? 'projeto' : 'projetos'}.`),
   network: tr(lang, 'Sin conexión. Probá de nuevo.', 'No connection. Try again.', 'Sem conexão. Tente de novo.'),
 }[code] || tr(lang, 'Algo salió mal. Probá de nuevo.', 'Something went wrong. Try again.', 'Algo deu errado. Tente de novo.'));
 
@@ -56,23 +66,82 @@ export const fmtDate = (lang, iso, opts = { day: 'numeric', month: 'short', year
   try { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d || 1).toLocaleDateString(localeFor(lang, 'es-PY'), opts); } catch { return iso; }
 };
 
+// The developer's plan, as the area needs it: paid = a plan is on now (active / payment due / ending);
+// paidOnce = a plan was paid at some point; waitingBank = a bank-transfer checkout waiting for the money.
+export function planState(data) {
+  const sub = data?.subscription || null;
+  const paid = !!sub && ['active', 'past_due', 'canceling'].includes(sub.status);
+  return { sub, paid, paidOnce: paid || !!(sub && (sub.commitment_end || sub.current_period_start)), waitingBank: sub?.status === 'incomplete' && sub?.payment_method === 'bank', approved: data?.developer?.status === 'approved' };
+}
+
+// Tabs: Overview, My projects, Plan. Payments live on the account's one Payments page (/cuenta/pagos).
+// Roland's order: once approved, the area leads straight to "Choose your plan" until a plan is paid
+// (the Overview opens the Plan tab the first time; every other tab shows the "choose your plan" bar).
 export function DevSubNav({ lang }) {
   const path = usePathname() || '';
+  const router = useRouter();
+  const { data, reload } = useDeveloper();
+  useEffect(() => { reload(); }, [path, reload]);
+  const st = planState(data);
+  const needPlan = st.approved && !st.paid;
+  useEffect(() => {
+    if (!needPlan || st.paidOnce || st.waitingBank || path !== '/cuenta/desarrollador') return;
+    router.replace('/cuenta/desarrollador/plan');
+  }, [needPlan, st.paidOnce, st.waitingBank, path, router]);
   const items = [
     ['/cuenta/desarrollador', tr(lang, 'Resumen', 'Overview', 'Resumo')],
     ['/cuenta/desarrollador/proyectos', tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')],
-    ['/cuenta/desarrollador/plan', tr(lang, 'Plan y pago', 'Plan & payment', 'Plano e pagamento')],
-    ['/cuenta/desarrollador/facturacion', tr(lang, 'Facturación', 'Billing', 'Faturamento')],
+    ['/cuenta/desarrollador/plan', needPlan ? tr(lang, 'Elegí tu plan', 'Choose your plan', 'Escolha seu plano') : tr(lang, 'Plan', 'Plan', 'Plano')],
   ];
   return (
-    <nav className="-mx-5 md:mx-0 px-5 md:px-0 mb-7 overflow-x-auto">
-      <div className="flex gap-2 w-max">
-        {items.map(([href, text]) => {
-          const on = href === '/cuenta/desarrollador' ? path === href : path.startsWith(href);
-          return <Link key={href} href={href} className={`px-4 py-2 rounded-pill text-[13px] font-semibold whitespace-nowrap border ${on ? 'bg-ink text-paper border-ink' : 'border-ink/20 text-ink/70 hover:bg-ink/5'}`}>{text}</Link>;
-        })}
+    <>
+      <nav className="-mx-5 md:mx-0 px-5 md:px-0 mb-7 overflow-x-auto">
+        <div className="flex gap-2 w-max">
+          {items.map(([href, text]) => {
+            const on = href === '/cuenta/desarrollador' ? path === href : path.startsWith(href);
+            const nudge = needPlan && href.endsWith('/plan') && !on;
+            return (
+              <Link key={href} href={href} className={`px-4 py-2 rounded-pill text-[13px] font-semibold whitespace-nowrap border inline-flex items-center gap-2 ${on ? 'bg-ink text-paper border-ink' : nudge ? 'border-ink text-ink' : 'border-ink/20 text-ink/70 hover:bg-ink/5'}`}>
+                {nudge && <span className="w-2 h-2 rounded-full bg-[#c2410c]" aria-hidden="true" />}{text}
+              </Link>
+            );
+          })}
+          <Link href="/cuenta/pagos" className="px-4 py-2 rounded-pill text-[13px] font-semibold whitespace-nowrap text-ink/55 hover:text-ink underline-offset-4 hover:underline">{tr(lang, 'Pagos', 'Payments', 'Pagamentos')}</Link>
+        </div>
+      </nav>
+      {needPlan && !path.startsWith('/cuenta/desarrollador/plan') && (
+        <div className="mb-6 rounded-card border-2 border-ink bg-card px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <div className="min-w-0">
+            <div className="font-bold text-[16px] tracking-head">{st.waitingBank ? tr(lang, 'Esperando tu transferencia', 'Waiting for your bank transfer', 'Aguardando sua transferência') : st.paidOnce ? tr(lang, 'Tu plan no está activo', 'Your plan is not active', 'Seu plano não está ativo') : tr(lang, 'Tu cuenta está aprobada: elegí tu plan', 'Your account is approved: choose your plan', 'Sua conta foi aprovada: escolha seu plano')}</div>
+            <div className="text-[13px] text-ink/60 mt-0.5">{st.waitingBank
+              ? tr(lang, 'El plan se activa cuando se acredita el pago. Después podés cargar tus proyectos.', 'The plan turns on when the payment clears. Then you can add your projects.', 'O plano é ativado quando o pagamento for creditado. Depois você pode cadastrar seus projetos.')
+              : st.paidOnce
+                ? tr(lang, 'Tus proyectos siguen en Desarrollos, sin los extras pagos. Elegí un plan para volver a tenerlos y cargar proyectos nuevos.', 'Your projects stay in Developments, without the paid extras. Choose a plan to get them back and add new projects.', 'Seus projetos continuam em Lançamentos, sem os extras pagos. Escolha um plano para recuperá-los e cadastrar novos projetos.')
+                : tr(lang, 'El siguiente paso es elegir un plan y pagarlo. Después cargás tu primer proyecto.', 'The next step is to choose a plan and pay for it. Then you add your first project.', 'O próximo passo é escolher um plano e pagar. Depois você cadastra seu primeiro projeto.')}</div>
+          </div>
+          <Link href="/cuenta/desarrollador/plan" className={`${btnPrimary} shrink-0`}>{st.waitingBank ? tr(lang, 'Ver mi plan', 'See my plan', 'Ver meu plano') : tr(lang, 'Elegir mi plan', 'Choose my plan', 'Escolher meu plano')}</Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+// "You reached your plan's limit" → the next plan up (the Plan tab opens its upgrade directly).
+export function UpgradeOffer({ lang, plan, limit, onClose }) {
+  const up = limit?.upgrade;
+  return (
+    <div data-testid="upgrade-offer">
+      <h2 className="text-[20px] font-bold tracking-head">{tr(lang, 'Llegaste al límite de tu plan', 'You reached your plan limit', 'Você atingiu o limite do seu plano')}</h2>
+      <p className="mt-2 text-[14px] text-ink/65">{tr(lang, `Tu plan ${plan?.name || ''} permite ${limit?.limit} ${limit?.limit === 1 ? 'proyecto' : 'proyectos'}.`, `Your ${plan?.name || ''} plan allows ${limit?.limit} ${limit?.limit === 1 ? 'project' : 'projects'}.`, `Seu plano ${plan?.name || ''} permite ${limit?.limit} ${limit?.limit === 1 ? 'projeto' : 'projetos'}.`)}{' '}
+        {up ? (up.comingSoon
+          ? tr(lang, `${up.name} (hasta ${up.maxProjects} proyectos) llega pronto.`, `${up.name} (up to ${up.maxProjects} projects) is coming soon.`, `${up.name} (até ${up.maxProjects} projetos) chega em breve.`)
+          : tr(lang, `Pasá a ${up.name} para publicar hasta ${up.maxProjects} proyectos (US$${up.priceUsd}/mes). El cambio es inmediato y hoy pagás solo la diferencia de los días que quedan del mes.`, `Move to ${up.name} to list up to ${up.maxProjects} projects (US$${up.priceUsd}/month). The change is immediate and today you only pay the difference for the days left this month.`, `Passe para o ${up.name} para publicar até ${up.maxProjects} projetos (US$${up.priceUsd}/mês). A mudança é imediata e hoje você paga só a diferença dos dias que faltam no mês.`))
+          : ''}</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Link href={up && !up.comingSoon ? `/cuenta/desarrollador/plan?cambiar=${encodeURIComponent(up.code)}` : '/cuenta/desarrollador/plan'} className={btnPrimary}>{up && !up.comingSoon ? tr(lang, `Pasar a ${up.name}`, `Move to ${up.name}`, `Passar para ${up.name}`) : tr(lang, 'Ver planes', 'See plans', 'Ver planos')}</Link>
+        {onClose && <button onClick={onClose} className={btnGhost}>{tr(lang, 'Cerrar', 'Close', 'Fechar')}</button>}
       </div>
-    </nav>
+    </div>
   );
 }
 
