@@ -47,12 +47,13 @@ export async function POST(req) {
   const ctx = await devContext('approved');
   if (ctx.res) return ctx.res;
   const st = await state(ctx);
-  if (!st.live) return fail('no_plan', 409);
   const body = await readJson(req);
+  // no paid plan: only "Change number" (swap the one number), never an extra one
+  if (!st.live && !body.replace) return fail('no_plan', 409);
   const uid = ctx.session.uid;
   const user = await getUserById(uid).catch(() => null);
   const proven = (e164) => isAccountPhone(user, e164) || checkPhoneProof(SECRET(), body.proof, uid, e164);
-  const r = addNumber({ current: ctx.developer.sales_whatsapp || [], phone: body.phone, max: st.max, proven, prefix: COUNTRY.phonePrefix });
+  const r = addNumber({ current: ctx.developer.sales_whatsapp || [], phone: body.phone, max: st.max, proven, prefix: COUNTRY.phonePrefix, replace: body.replace || null });
   if (!r.ok) return fail(r.error, 400, { ...(r.limit ? { limit: r.limit } : {}) });
   await save(ctx, r.numbers);
   return json({ ok: true, ...view(r.numbers, st) });

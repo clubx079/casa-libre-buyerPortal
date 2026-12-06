@@ -155,3 +155,14 @@ test('logo token: only for the same account and the same image, and only for a w
   assert.equal(readLogoToken(S, 'garbage', 'u1', sha, now), null);
   assert.equal(readLogoToken(S, null, 'u1', sha, now), null);
 });
+
+test('change number: swaps in place, with or without a paid plan; needs proof; no duplicate', () => {
+  const proven = (e) => e === '+595981222222';
+  const cur = ['+595981111111'];
+  const ok = addNumber({ current: cur, phone: '0981 222 222', max: 1, proven, prefix: '595', replace: '+595981111111' });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.numbers, ['+595981222222']);
+  assert.equal(addNumber({ current: cur, phone: '0981 333 333', max: 1, proven, prefix: '595', replace: '+595981111111' }).error, 'whatsapp_unverified');
+  assert.equal(addNumber({ current: cur, phone: '0981 222 222', max: 1, proven, prefix: '595', replace: '+595981999999' }).error, 'not_found');
+  assert.equal(addNumber({ current: ['+595981111111', '+595981222222'], phone: '0981 222 222', max: 3, proven, prefix: '595', replace: '+595981111111' }).error, 'duplicate_phone');
+});

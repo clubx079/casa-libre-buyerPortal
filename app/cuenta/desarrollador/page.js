@@ -219,7 +219,8 @@ function Overview({ lang, data, reload }) {
         </div>
       </div>
 
-      {data.numbers?.live && <SalesNumbers lang={lang} numbers={data.numbers} reload={reload} />}
+      {data.numbers && <SalesNumbers lang={lang} numbers={data.numbers} reload={reload} />}
+      <CompanyLogo lang={lang} developer={d} reload={reload} />
 
       <div className={`${card} overflow-hidden`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
@@ -248,11 +249,39 @@ function Overview({ lang, data, reload }) {
   );
 }
 
+// ── Company logo (approved developers can change it any time; same AI check as at sign-up)
+function CompanyLogo({ lang, developer, reload }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState(false);
+  const value = developer.logo_url ? { url: developer.logo_url, file: null, token: '' } : null;
+  const save = async (v) => {
+    if (!v?.file) return;
+    const form = new FormData();
+    form.append('logo', v.file); if (v.token) form.append('logo_token', v.token); form.append('lang', lang);
+    setBusy(true); setErr(''); setDone(false);
+    const r = await api('/api/developer', { method: 'PATCH', form });
+    setBusy(false);
+    if (!r.ok) { setErr(r.error === 'wrong_logo' ? r.message : signupErr(lang, r.error, r)); return; }
+    setDone(true); reload();
+  };
+  return (
+    <div className={`${card} p-5 mb-6`} data-testid="dev-logo">
+      <div className="font-semibold mb-3">{tr(lang, 'Logo de tu empresa', 'Your company logo', 'Logo da sua empresa')}</div>
+      <LogoUpload lang={lang} value={value} onChange={save} />
+      {busy && <p className="mt-2 text-[13px] text-ink/55">…</p>}
+      {done && !busy && <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, 'Logo actualizado.', 'Logo updated.', 'Logo atualizado.')}</p>}
+      {err && <p className="mt-2 text-[13px] text-[#8a2c22]">{err}</p>}
+    </div>
+  );
+}
+
 // ── 4. Sales WhatsApp numbers (after the plan is paid): up to plan.maxWhatsapp, each confirmed by a
 // WhatsApp code (or the account's own verified WhatsApp). Over the limit after a downgrade: kept,
 // shown as "not in rotation" (buyers are sent round robin to the first `max` only).
 function SalesNumbers({ lang, numbers, reload }) {
   const [adding, setAdding] = useState(false);
+  const [replacing, setReplacing] = useState(null);   // the number being changed ("Change number")
   const [phone, setPhone] = useState('');
   const [askRemove, setAskRemove] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -262,10 +291,10 @@ function SalesNumbers({ lang, numbers, reload }) {
 
   const add = async (p, proof) => {
     setBusy(true); setErr('');
-    const r = await api('/api/developer/numbers', { method: 'POST', body: { phone: p, proof } });
+    const r = await api('/api/developer/numbers', { method: 'POST', body: { phone: p, proof, ...(replacing ? { replace: replacing } : {}) } });
     setBusy(false);
     if (!r.ok) { setErr(signupErr(lang, r.error, r)); return; }
-    setAdding(false); setPhone(''); reload();
+    setAdding(false); setReplacing(null); setPhone(''); reload();
   };
   const remove = async () => {
     setBusy(true); setErr('');
@@ -279,7 +308,7 @@ function SalesNumbers({ lang, numbers, reload }) {
     <div className={`${card} p-5 mb-6`} data-testid="dev-numbers">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{tr(lang, 'Números de WhatsApp de ventas', 'Sales WhatsApp numbers', 'Números de WhatsApp de vendas')}</span>
-        <span className="text-[12.5px] text-ink/55">{tr(lang, `Tu plan incluye ${numbers.max}`, `Your plan includes ${numbers.max}`, `Seu plano inclui ${numbers.max}`)}</span>
+        {numbers.live && <span className="text-[12.5px] text-ink/55">{tr(lang, `Tu plan incluye ${numbers.max}`, `Your plan includes ${numbers.max}`, `Seu plano inclui ${numbers.max}`)}</span>}
       </div>
       <p className="text-[12.5px] text-ink/55 mt-1">{tr(lang, 'Las consultas de los compradores rotan entre los números en rotación.', 'Buyer enquiries rotate between the numbers in rotation.', 'As consultas dos compradores alternam entre os números em rotação.')}</p>
       <ul className="mt-3 grid gap-2">
@@ -287,22 +316,24 @@ function SalesNumbers({ lang, numbers, reload }) {
           <li key={n.phone} className="flex flex-wrap items-center gap-3 rounded-input border border-ink/15 px-3.5 py-2.5">
             <span className="font-mono text-[14px]">{n.phone}</span>
             {n.inRotation ? <Pill tone="ok">{tr(lang, 'En rotación', 'In rotation', 'Em rotação')}</Pill> : <Pill tone="warn">{tr(lang, 'Fuera de rotación', 'Not in rotation', 'Fora de rotação')}</Pill>}
-            {list.length > 1 && <button type="button" onClick={() => { setErr(''); setAskRemove(n.phone); }} disabled={busy} className="ml-auto text-[13px] font-semibold text-[#8a2c22] underline underline-offset-4">{tr(lang, 'Quitar', 'Remove', 'Remover')}</button>}
+            <button type="button" onClick={() => { setErr(''); setReplacing(n.phone); setAdding(true); setPhone(''); }} disabled={busy} className="ml-auto text-[13px] font-semibold underline underline-offset-4">{tr(lang, 'Cambiar', 'Change', 'Trocar')}</button>
+            {list.length > 1 && <button type="button" onClick={() => { setErr(''); setAskRemove(n.phone); }} disabled={busy} className="text-[13px] font-semibold text-[#8a2c22] underline underline-offset-4">{tr(lang, 'Quitar', 'Remove', 'Remover')}</button>}
           </li>
         ))}
       </ul>
       {numbers.over > 0 && <p className="mt-2 text-[12.5px] text-[#7a5413]">{tr(lang, 'Los números fuera de rotación se guardan, pero no reciben consultas con tu plan actual. Mejorá tu plan para usarlos.', 'Numbers not in rotation are kept, but they get no enquiries on your current plan. Upgrade your plan to use them.', 'Os números fora de rotação ficam guardados, mas não recebem consultas no plano atual. Faça upgrade para usá-los.')}</p>}
-      {numbers.canAdd && !adding && <button type="button" onClick={() => { setErr(''); setAdding(true); }} className="mt-3 text-[13px] font-semibold underline underline-offset-4">{tr(lang, '+ Agregar un número', '+ Add a number', '+ Adicionar um número')}</button>}
-      {numbers.canAdd && adding && (
+      {numbers.canAdd && numbers.live && !adding && <button type="button" onClick={() => { setErr(''); setReplacing(null); setAdding(true); }} className="mt-3 text-[13px] font-semibold underline underline-offset-4">{tr(lang, '+ Agregar un número', '+ Add a number', '+ Adicionar um número')}</button>}
+      {adding && (
         <div className="mt-3">
+          {replacing && <p className="mb-2 text-[12.5px] text-ink/60">{tr(lang, `Nuevo número en lugar de ${replacing}:`, `New number instead of ${replacing}:`, `Novo número no lugar de ${replacing}:`)}</p>}
           <div className="flex gap-2">
             <input className={input} value={phone} inputMode="tel" placeholder="+595 981 000 000" onChange={(e) => setPhone(e.target.value)} data-testid="dev-numbers-phone" />
-            <button type="button" onClick={() => { setAdding(false); setPhone(''); setErr(''); }} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
+            <button type="button" onClick={() => { setAdding(false); setReplacing(null); setPhone(''); setErr(''); }} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
           </div>
           {e164 && <WaVerify key={e164} lang={lang} phone={e164} onProof={add} testId="dev-numbers-check" />}
         </div>
       )}
-      {!numbers.canAdd && numbers.over === 0 && <p className="mt-3 text-[12.5px] text-ink/50">{tr(lang, 'Llegaste al máximo de números de tu plan.', "You've reached your plan's number limit.", 'Você atingiu o limite de números do seu plano.')}</p>}
+      {numbers.live && !numbers.canAdd && numbers.over === 0 && !adding && <p className="mt-3 text-[12.5px] text-ink/50">{tr(lang, 'Llegaste al máximo de números de tu plan.', "You've reached your plan's number limit.", 'Você atingiu o limite de números do seu plano.')}</p>}
       {err && <p className="mt-2 text-[13px] text-[#8a2c22]">{err}</p>}
       <ConfirmModal open={!!askRemove} title={tr(lang, '¿Quitar este número?', 'Remove this number?', 'Remover este número?')}
         message={tr(lang, `${askRemove || ''} deja de recibir consultas de compradores.`, `${askRemove || ''} stops getting buyer enquiries.`, `${askRemove || ''} deixa de receber consultas.`)}

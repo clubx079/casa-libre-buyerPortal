@@ -15,7 +15,7 @@ async function myUnit(ctx, id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) return null;
   const [u] = await select('properties', `select=id,project_id,developer_id,unit_availability,price,currency,property_type,bedrooms,bathrooms,covered_area,unit_label,admin_status&id=eq.${id}&developer_id=eq.${ctx.developer.id}&limit=1`);
   if (!u?.project_id) return null;
-  const [p] = await select('projects', `select=id,status&id=eq.${u.project_id}&limit=1`);
+  const [p] = await select('projects', `select=*&id=eq.${u.project_id}&limit=1`);
   return p ? { u, p } : null;
 }
 
@@ -36,7 +36,7 @@ export async function PATCH(req, { params }) {
   const patch = {
     property_type: String(next.type).slice(0, 60), bedrooms: Number(next.beds), bathrooms: Number(next.baths), covered_area: Number(next.m2),
     price: Number(next.price), unit_availability: availability, property_status: availability,
-    admin_status: unitAdminStatus({ projectStatus: p.status, developerStatus: ctx.developer.status, availability }),
+    admin_status: unitAdminStatus({ projectStatus: p.status, developerStatus: ctx.developer.status, availability, paused: !!p.paused_at }),
     updated_at: new Date().toISOString(),
   };
   if (b.label !== undefined) patch.unit_label = String(b.label || '').trim().slice(0, 40) || null;
