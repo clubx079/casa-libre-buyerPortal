@@ -807,7 +807,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             </div>
             <div className="px-5 overflow-y-auto flex-1 pb-3">
               <Section>{X.propType}</Section>
-              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}{(projectsOn || typeF === PROJECTS_TYPE) && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={typeF === PROJECTS_TYPE} onClick={() => { if (typeF !== PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades_mobile' }); setTypeF(typeF === PROJECTS_TYPE ? 'all' : PROJECTS_TYPE); }} />}</div>
+              <div className="flex flex-wrap gap-2.5">{(projectsOn || typeF === PROJECTS_TYPE) && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={typeF === PROJECTS_TYPE} onClick={() => { if (typeF !== PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades_mobile' }); setTypeF(typeF === PROJECTS_TYPE ? 'all' : PROJECTS_TYPE); }} />}{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}</div>
               <Section>{X.priceUsd}</Section>
               <div className="flex flex-wrap gap-2.5">{buckets.map((b) => <Pill key={b.k} label={b.l} on={priceF === b.k} onClick={() => setPriceF(priceF === b.k ? 'all' : b.k)} />)}</div>
               <Section>{X.bedrooms}</Section>

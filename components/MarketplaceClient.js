@@ -793,8 +793,10 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
           <button key={f} onClick={() => setFilter(f)} className={chipCls(filter === f)}>{f === 'all' ? t.all : t[f]}</button>
         ))}
         <select value={typeF} onChange={(e) => { if (e.target.value === PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades' }); setTypeF(e.target.value); }} className={selCls}>
-          {Object.entries(m.types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {/* New developments right after 'Type: all' (owner 2026-12-06) */}
+          {Object.entries(m.types).filter(([k]) => k === 'all').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           {(projectsOn || typeF === PROJECTS_TYPE) && <option value={PROJECTS_TYPE}>{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</option>}
+          {Object.entries(m.types).filter(([k]) => k !== 'all').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select value={priceF} onChange={(e) => setPriceF(e.target.value)} className={selCls}>
           {Object.entries(prices).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
