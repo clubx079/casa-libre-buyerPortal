@@ -8,6 +8,11 @@ import { tr, pickLang } from '@/lib/i18n';
 import { STAGES } from '@/lib/devpack/view';
 import { STAGE_DB_TO_UI } from '@/lib/devpack/core';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, ReviewPill, PageHead, fmtDate, useDeveloper, api, ERR } from '@/components/developer/DevUi';
+import WaVerify from '@/components/developer/WaVerify';
+import LogoUpload from '@/components/developer/LogoUpload';
+import ConfirmModal from '@/components/ConfirmModal';
+import { toE164 } from '@/lib/whatsappPhone';
+import { COUNTRY } from '@/lib/country';
 
 export default function DeveloperPage() {
   const [lang] = useLang();
@@ -15,9 +20,9 @@ export default function DeveloperPage() {
   if (loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
   if (error || !data) return <div className={`${card} p-6 text-[14px] text-ink/65`}>{ERR(lang, error)}</div>;
   const d = data.developer;
-  if (!d) return <RegisterForm lang={lang} onDone={reload} />;
+  if (!d) return <RegisterForm lang={lang} onDone={reload} me={data.me} />;
   if (d.status === 'pending') return <Pending lang={lang} d={d} />;
-  if (d.status === 'needs_changes') return <RegisterForm lang={lang} onDone={reload} existing={d} />;
+  if (d.status === 'needs_changes') return <RegisterForm lang={lang} onDone={reload} existing={d} me={data.me} />;
   if (d.status === 'rejected' || d.status === 'suspended') {
     return (
       <div className={`${card} p-6 max-w-2xl`}>
@@ -27,34 +32,47 @@ export default function DeveloperPage() {
       </div>
     );
   }
-  return <Overview lang={lang} data={data} />;
+  return <Overview lang={lang} data={data} reload={reload} />;
 }
 
 // ── 1. "Soy desarrollador" form (also used to fix what the team asked to change)
-function RegisterForm({ lang, onDone, existing = null }) {
+// Exactly ONE WhatsApp sales number (owner 2026-12-07): the account's own WhatsApp is offered first
+// (verified -> no code; not verified -> a code), or another number -> a code (WaVerify). More numbers
+// come after the plan is paid (overview -> "Sales WhatsApp numbers").
+function RegisterForm({ lang, onDone, existing = null, me = null }) {
   const [f, setF] = useState({ legal: existing?.legal_name || '', brand: existing?.brand || '', ruc: existing?.tax_id || '', website: existing?.website || '', instagram: existing?.instagram || '', facebook: existing?.facebook || '', about: existing?.about || '', founded: existing?.founded_year || '' });
-  const [phones, setPhones] = useState(existing?.sales_whatsapp?.length ? existing.sales_whatsapp : ['']);
-  const [logo, setLogo] = useState(existing?.logo_url ? { url: existing.logo_url, file: null } : null);
+  const e164 = (x) => toE164(x, COUNTRY.phonePrefix);
+  const acct = e164(me?.phone);
+  const kept = existing ? e164((existing.sales_whatsapp || [])[0]) : null;   // already on the row (proven when added)
+  const [choice, setChoice] = useState(acct && (!kept || kept === acct) ? 'account' : 'other');
+  const [other, setOther] = useState(kept && kept !== acct ? kept : '');
+  const [proof, setProof] = useState({ phone: '', proof: '' });
+  const [logo, setLogo] = useState(existing?.logo_url ? { url: existing.logo_url, file: null, token: '' } : null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  const pickLogo = (e) => { const file = e.target.files?.[0]; if (!file) return; setLogo({ url: URL.createObjectURL(file), file }); };
+  const number = choice === 'account' && acct ? acct : e164(other);
+  const ready = !!number && ((choice === 'account' && me?.phoneVerified && number === acct) || number === kept || proof.phone === number);
+
   const submit = async (e) => {
     e.preventDefault();
-    const nums = phones.map((p) => p.trim()).filter(Boolean);
-    if (!f.legal.trim() || !f.brand.trim() || !f.ruc.trim() || !nums.length) { setErr(tr(lang, 'Completá razón social, nombre comercial, RUC y al menos un WhatsApp.', 'Fill in legal name, brand name, tax ID and at least one WhatsApp.', 'Preencha razão social, nome comercial, CNPJ/RUC e pelo menos um WhatsApp.')); return; }
+    if (!f.legal.trim() || !f.brand.trim() || !f.ruc.trim() || !number) { setErr(tr(lang, 'Completá razón social, nombre comercial, RUC y tu WhatsApp de ventas.', 'Fill in legal name, brand name, tax ID and your sales WhatsApp.', 'Preencha razão social, nome comercial, CNPJ/RUC e seu WhatsApp de vendas.')); return; }
+    if (!ready) { setErr(tr(lang, 'Confirmá tu WhatsApp de ventas con el código antes de enviar.', 'Confirm your sales WhatsApp with the code before sending.', 'Confirme seu WhatsApp de vendas com o código antes de enviar.')); return; }
     const form = new FormData();
     Object.entries(f).forEach(([k, v]) => form.append(k, String(v ?? '')));
-    nums.forEach((n) => form.append('phones', n));
-    if (logo?.file) form.append('logo', logo.file);
+    form.append('phones', number);
+    if (proof.phone === number && proof.proof) form.append('phone_proof', proof.proof);
+    if (logo?.file) { form.append('logo', logo.file); if (logo.token) form.append('logo_token', logo.token); }
+    form.append('lang', lang);
     setBusy(true); setErr('');
     const r = await api('/api/developer', { method: existing ? 'PATCH' : 'POST', form });
     setBusy(false);
-    if (!r.ok) { setErr(ERR(lang, r.error, r)); return; }
+    if (!r.ok) { setErr(r.error === 'wrong_logo' ? r.message : signupErr(lang, r.error, r)); return; }
     onDone();
   };
 
+  const radio = (on) => `flex items-start gap-3 rounded-input border px-3.5 py-3 cursor-pointer ${on ? 'border-ink bg-card' : 'border-ink/20 hover:bg-ink/5'}`;
   return (
     <div>
       <PageHead title={existing ? tr(lang, 'Corregí tus datos', 'Fix your details', 'Corrija seus dados') : tr(lang, 'Soy desarrollador', 'I am a developer', 'Sou incorporadora')}
@@ -74,30 +92,32 @@ function RegisterForm({ lang, onDone, existing = null }) {
 
         <div>
           <label className={label}>{tr(lang, 'Logo', 'Logo', 'Logo')}</label>
-          <div className="flex items-center gap-4">
-            <span className="w-16 h-16 shrink-0 rounded-input border border-ink/15 bg-bone overflow-hidden grid place-items-center text-[11px] text-ink/40">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {logo ? <img src={logo.url} alt="" className="w-full h-full object-contain" /> : 'Logo'}
-            </span>
-            <label className={`${btnGhost} cursor-pointer`}>
-              {logo ? tr(lang, 'Cambiar', 'Change', 'Trocar') : tr(lang, 'Subir logo', 'Upload logo', 'Enviar logo')}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickLogo} />
-            </label>
-          </div>
+          <LogoUpload lang={lang} value={logo} onChange={setLogo} />
         </div>
 
-        <div>
-          <label className={label}>{tr(lang, 'WhatsApp de ventas (1 a 5)', 'Sales WhatsApp numbers (1 to 5)', 'WhatsApp de vendas (1 a 5)')}</label>
-          <div className="grid gap-2">
-            {phones.map((p, i) => (
-              <div key={i} className="flex gap-2">
-                <input className={input} value={p} inputMode="tel" placeholder="+595 981 000 000" onChange={(e) => setPhones(phones.map((x, j) => (j === i ? e.target.value : x)))} />
-                {phones.length > 1 && <button type="button" onClick={() => setPhones(phones.filter((_, j) => j !== i))} aria-label={tr(lang, 'Quitar', 'Remove', 'Remover')} className="w-11 shrink-0 rounded-input border border-ink/20 text-ink/50 hover:bg-ink/5">×</button>}
-              </div>
-            ))}
-          </div>
-          {phones.length < 5 && <button type="button" onClick={() => setPhones([...phones, ''])} className="mt-2 text-[13px] font-semibold underline underline-offset-4">{tr(lang, '+ Agregar otro número', '+ Add another number', '+ Adicionar outro número')}</button>}
-          <p className="text-[12px] text-ink/45 mt-1.5">{tr(lang, 'Las consultas de compradores rotan entre estos números (tu plan define cuántos se usan).', 'Buyer enquiries rotate between these numbers (your plan sets how many are used).', 'As consultas alternam entre estes números (seu plano define quantos são usados).')}</p>
+        <div data-testid="dev-signup-whatsapp">
+          <label className={label}>{tr(lang, 'WhatsApp de ventas', 'Sales WhatsApp', 'WhatsApp de vendas')}</label>
+          <p className="text-[12.5px] text-ink/55 mb-2">{tr(lang, 'Los compradores te escriben a este número. Después de pagar tu plan podés agregar más números (según el plan).', 'Buyers message you at this number. Once your plan is paid you can add more numbers (depending on the plan).', 'Os compradores escrevem para este número. Depois de pagar o plano você pode adicionar mais números (conforme o plano).')}</p>
+          {acct ? (
+            <div className="grid gap-2">
+              <label className={radio(choice === 'account')}>
+                <input type="radio" name="wa" className="mt-1 accent-ink" checked={choice === 'account'} onChange={() => setChoice('account')} />
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-semibold">{tr(lang, 'Mi WhatsApp', 'My WhatsApp', 'Meu WhatsApp')}: {acct}</span>
+                  <span className="block text-[12.5px] text-ink/55">{me?.phoneVerified ? tr(lang, 'Ya está verificado en tu cuenta.', 'Already verified on your account.', 'Já está verificado na sua conta.') : tr(lang, 'Te enviamos un código por WhatsApp para confirmarlo.', "We'll send a WhatsApp code to confirm it.", 'Enviaremos um código por WhatsApp para confirmar.')}</span>
+                </span>
+              </label>
+              <label className={radio(choice === 'other')}>
+                <input type="radio" name="wa" className="mt-1 accent-ink" checked={choice === 'other'} onChange={() => setChoice('other')} />
+                <span className="text-[14px] font-semibold">{tr(lang, 'Otro número', 'Another number', 'Outro número')}</span>
+              </label>
+            </div>
+          ) : null}
+          {(!acct || choice === 'other') && (
+            <input className={`${input} ${acct ? 'mt-2' : ''}`} value={other} inputMode="tel" placeholder="+595 981 000 000" onChange={(e) => setOther(e.target.value)} data-testid="dev-signup-phone" />
+          )}
+          {number && ready && <div className="mt-2"><Pill tone="ok">{tr(lang, 'WhatsApp confirmado', 'WhatsApp confirmed', 'WhatsApp confirmado')}: {number}</Pill></div>}
+          {number && !ready && <WaVerify key={number} lang={lang} phone={number} onProof={(p, pr) => setProof({ phone: p, proof: pr })} />}
         </div>
 
         <div><label className={label}>{tr(lang, 'Sitio web (opcional)', 'Website (optional)', 'Site (opcional)')}</label><input className={input} value={f.website} onChange={set('website')} placeholder="https://" /></div>
@@ -112,6 +132,19 @@ function RegisterForm({ lang, onDone, existing = null }) {
       </form>
     </div>
   );
+}
+
+// Errors of the sign-up / numbers APIs that the shared ERR (DevUi) doesn't name.
+function signupErr(lang, code, x = {}) {
+  const own = {
+    whatsapp_unverified: tr(lang, 'Confirmá el WhatsApp con el código que te enviamos.', 'Confirm the WhatsApp with the code we sent you.', 'Confirme o WhatsApp com o código que enviamos.'),
+    invalid_phone: tr(lang, 'Ese número de WhatsApp no es válido.', "That WhatsApp number isn't valid.", 'Esse número de WhatsApp não é válido.'),
+    whatsapp_limit: tr(lang, `Tu plan permite ${x.limit || 1} número(s) de WhatsApp.`, `Your plan allows ${x.limit || 1} WhatsApp number(s).`, `Seu plano permite ${x.limit || 1} número(s) de WhatsApp.`),
+    duplicate_phone: tr(lang, 'Ese número ya está en tu lista.', 'That number is already on your list.', 'Esse número já está na sua lista.'),
+    last_number: tr(lang, 'Tiene que quedar al menos un número.', 'At least one number must stay.', 'Pelo menos um número precisa ficar.'),
+    already_registered: tr(lang, 'Ya tenés una cuenta de desarrollador.', 'You already have a developer account.', 'Você já tem uma conta de incorporadora.'),
+  }[code];
+  return own || ERR(lang, code, x);
 }
 
 // ── 2. In review
@@ -145,7 +178,7 @@ function Pending({ lang, d }) {
 }
 
 // ── 3. Approved: overview
-function Overview({ lang, data }) {
+function Overview({ lang, data, reload }) {
   const { developer: d, subscription: sub, plan, projects, enquiries, entitlement } = data;
   const units = projects.reduce((s, p) => s + p.units.length, 0);
   const statusPill = !sub ? null : sub.status === 'active' ? <Pill tone="ok">{tr(lang, 'Activo', 'Active', 'Ativo')}</Pill>
@@ -186,6 +219,8 @@ function Overview({ lang, data }) {
         </div>
       </div>
 
+      {data.numbers?.live && <SalesNumbers lang={lang} numbers={data.numbers} reload={reload} />}
+
       <div className={`${card} overflow-hidden`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
           <span className="font-semibold">{tr(lang, 'Tus proyectos', 'Your projects', 'Seus projetos')}</span>
@@ -209,6 +244,70 @@ function Overview({ lang, data }) {
           })}
         </ul>
       </div>
+    </div>
+  );
+}
+
+// ── 4. Sales WhatsApp numbers (after the plan is paid): up to plan.maxWhatsapp, each confirmed by a
+// WhatsApp code (or the account's own verified WhatsApp). Over the limit after a downgrade: kept,
+// shown as "not in rotation" (buyers are sent round robin to the first `max` only).
+function SalesNumbers({ lang, numbers, reload }) {
+  const [adding, setAdding] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [askRemove, setAskRemove] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const e164 = toE164(phone, COUNTRY.phonePrefix);
+  const list = numbers.numbers || [];
+
+  const add = async (p, proof) => {
+    setBusy(true); setErr('');
+    const r = await api('/api/developer/numbers', { method: 'POST', body: { phone: p, proof } });
+    setBusy(false);
+    if (!r.ok) { setErr(signupErr(lang, r.error, r)); return; }
+    setAdding(false); setPhone(''); reload();
+  };
+  const remove = async () => {
+    setBusy(true); setErr('');
+    const r = await api('/api/developer/numbers', { method: 'DELETE', body: { phone: askRemove } });
+    setBusy(false); setAskRemove(null);
+    if (!r.ok) { setErr(signupErr(lang, r.error, r)); return; }
+    reload();
+  };
+
+  return (
+    <div className={`${card} p-5 mb-6`} data-testid="dev-numbers">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold">{tr(lang, 'Números de WhatsApp de ventas', 'Sales WhatsApp numbers', 'Números de WhatsApp de vendas')}</span>
+        <span className="text-[12.5px] text-ink/55">{tr(lang, `Tu plan incluye ${numbers.max}`, `Your plan includes ${numbers.max}`, `Seu plano inclui ${numbers.max}`)}</span>
+      </div>
+      <p className="text-[12.5px] text-ink/55 mt-1">{tr(lang, 'Las consultas de los compradores rotan entre los números en rotación.', 'Buyer enquiries rotate between the numbers in rotation.', 'As consultas dos compradores alternam entre os números em rotação.')}</p>
+      <ul className="mt-3 grid gap-2">
+        {list.map((n) => (
+          <li key={n.phone} className="flex flex-wrap items-center gap-3 rounded-input border border-ink/15 px-3.5 py-2.5">
+            <span className="font-mono text-[14px]">{n.phone}</span>
+            {n.inRotation ? <Pill tone="ok">{tr(lang, 'En rotación', 'In rotation', 'Em rotação')}</Pill> : <Pill tone="warn">{tr(lang, 'Fuera de rotación', 'Not in rotation', 'Fora de rotação')}</Pill>}
+            {list.length > 1 && <button type="button" onClick={() => { setErr(''); setAskRemove(n.phone); }} disabled={busy} className="ml-auto text-[13px] font-semibold text-[#8a2c22] underline underline-offset-4">{tr(lang, 'Quitar', 'Remove', 'Remover')}</button>}
+          </li>
+        ))}
+      </ul>
+      {numbers.over > 0 && <p className="mt-2 text-[12.5px] text-[#7a5413]">{tr(lang, 'Los números fuera de rotación se guardan, pero no reciben consultas con tu plan actual. Mejorá tu plan para usarlos.', 'Numbers not in rotation are kept, but they get no enquiries on your current plan. Upgrade your plan to use them.', 'Os números fora de rotação ficam guardados, mas não recebem consultas no plano atual. Faça upgrade para usá-los.')}</p>}
+      {numbers.canAdd && !adding && <button type="button" onClick={() => { setErr(''); setAdding(true); }} className="mt-3 text-[13px] font-semibold underline underline-offset-4">{tr(lang, '+ Agregar un número', '+ Add a number', '+ Adicionar um número')}</button>}
+      {numbers.canAdd && adding && (
+        <div className="mt-3">
+          <div className="flex gap-2">
+            <input className={input} value={phone} inputMode="tel" placeholder="+595 981 000 000" onChange={(e) => setPhone(e.target.value)} data-testid="dev-numbers-phone" />
+            <button type="button" onClick={() => { setAdding(false); setPhone(''); setErr(''); }} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
+          </div>
+          {e164 && <WaVerify key={e164} lang={lang} phone={e164} onProof={add} testId="dev-numbers-check" />}
+        </div>
+      )}
+      {!numbers.canAdd && numbers.over === 0 && <p className="mt-3 text-[12.5px] text-ink/50">{tr(lang, 'Llegaste al máximo de números de tu plan.', "You've reached your plan's number limit.", 'Você atingiu o limite de números do seu plano.')}</p>}
+      {err && <p className="mt-2 text-[13px] text-[#8a2c22]">{err}</p>}
+      <ConfirmModal open={!!askRemove} title={tr(lang, '¿Quitar este número?', 'Remove this number?', 'Remover este número?')}
+        message={tr(lang, `${askRemove || ''} deja de recibir consultas de compradores.`, `${askRemove || ''} stops getting buyer enquiries.`, `${askRemove || ''} deixa de receber consultas.`)}
+        confirmLabel={busy ? '…' : tr(lang, 'Sí, quitar', 'Yes, remove', 'Sim, remover')} cancelLabel={tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}
+        danger busy={busy} onConfirm={remove} onCancel={() => setAskRemove(null)} />
     </div>
   );
 }
