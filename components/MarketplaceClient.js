@@ -16,7 +16,7 @@ import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import ProjectSearchCard, { projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
 import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
 import MoreFilters from '@/components/MoreFilters';
-import { MORE_DEFAULTS, moreParams, moreCount, txt as moreTxt } from '@/lib/moreFilters';
+import { MORE_DEFAULTS, MORE_OPTIONS, optLabel, moreParams, moreCount, txt as moreTxt } from '@/lib/moreFilters';
 import { StickyAppBadges } from '@/components/AppBadges';
 import { useSellFlow } from '@/components/SellFlow';
 import { track } from '@/lib/analytics';
@@ -789,15 +789,26 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
           />
           <button type="submit" aria-label={searching ? tr(lang, 'Buscando…', 'Searching…', 'Buscando…') : tr(lang, 'Buscar', 'Search', 'Buscar')} disabled={searching} aria-busy={searching} className="w-[34px] h-[34px] flex-none flex items-center justify-center rounded-pill bg-ink text-paper disabled:cursor-wait" style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 600, lineHeight: 1 }}>{searching ? <SearchSpinner className="w-[18px] h-[18px]" /> : <span aria-hidden="true">→</span>}</button>
         </form>
+        {/* All / For sale / For rent / Development projects (owner 2026-12-06: developments are their own button,
+            not a Type; while it is on, the Type menu is hidden — the type IS developments) */}
         {['all', 'venta', 'alquiler'].map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={chipCls(filter === f)}>{f === 'all' ? t.all : t[f]}</button>
+          <button key={f} onClick={() => { if (isProjects) setTypeF('all'); setFilter(f); }} className={chipCls(!isProjects && filter === f)}>{f === 'all' ? t.all : t[f]}</button>
         ))}
-        <select value={typeF} onChange={(e) => { if (e.target.value === PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades' }); setTypeF(e.target.value); }} className={selCls}>
-          {/* New developments right after 'Type: all' (owner 2026-12-06) */}
-          {Object.entries(m.types).filter(([k]) => k === 'all').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          {(projectsOn || typeF === PROJECTS_TYPE) && <option value={PROJECTS_TYPE}>{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</option>}
-          {Object.entries(m.types).filter(([k]) => k !== 'all').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        {(projectsOn || isProjects) && (
+          <button onClick={() => { if (!isProjects) { track('projects_type_filter', { from: 'propiedades_button' }); setTypeF(PROJECTS_TYPE); } }} className={chipCls(isProjects)} aria-pressed={isProjects}>
+            {tr(lang, 'Proyectos en desarrollo', 'Development projects', 'Lançamentos')}
+          </button>
+        )}
+        {/* the Type menu becomes the project stage on Development projects (owner 2026-12-06) */}
+        {isProjects ? (
+          <select value={more.stage} onChange={(e) => setMore({ ...more, stage: e.target.value })} className={selCls} aria-label={moreTxt('stage', lang)}>
+            {MORE_OPTIONS.stage.map((o) => <option key={o[0]} value={o[0]}>{o[0] === 'all' ? `${moreTxt('stage', lang)}: ${optLabel(o, lang).toLowerCase()}` : optLabel(o, lang)}</option>)}
+          </select>
+        ) : (
+          <select value={typeF} onChange={(e) => setTypeF(e.target.value)} className={selCls}>
+            {Object.entries(m.types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        )}
         <select value={priceF} onChange={(e) => setPriceF(e.target.value)} className={selCls}>
           {Object.entries(prices).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

@@ -53,7 +53,8 @@ export default function MoreFilters({ lang, value = MORE_DEFAULTS, onApply, proj
   const [draft, setDraft] = useState(value);
   const [draftH, setDraftH] = useState(height);
   const box = useRef(null);
-  const n = moreCount(value, { projects, height });
+  // the badge counts what is IN this panel: on developments the stage is in the top bar, not here
+  const n = moreCount(projects ? { ...value, stage: 'all' } : value, { projects, height });
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
   const preview = usePreviewCount(open && baseBody ? draftBody(baseBody, draft, { projects, height: draftH }) : null);
 
@@ -104,7 +105,7 @@ export default function MoreFilters({ lang, value = MORE_DEFAULTS, onApply, proj
             <Head>{txt('beds', lang)}</Head><Row k="beds" />
             {projects ? (
               <>
-                <Head>{txt('stage', lang)}</Head><Row k="stage" />
+                {/* project stage sits in the top bar where Type was (owner 2026-12-06) */}
                 <Head>{txt('delivery', lang)}</Head><Row k="delivery" />
               </>
             ) : (

@@ -33,3 +33,16 @@ test('contact card: no "I would rather be contacted" button; a Website button on
   assert.match(pd, /\{d\?\.website && \(\s*<a href=\{goHref\(p, 'website'\)\}/);
   assert.doesNotMatch(pd, /d\?\.website && \[tr\(lang, 'Sitio web'/);   // not repeated in the small links row
 });
+
+test('search: Development projects is its own button next to All / For sale / For rent; Type becomes Project stage', () => {
+  const d = read('../components/MarketplaceClient.js');
+  assert.match(d, /setTypeF\(PROJECTS_TYPE\)/);
+  assert.doesNotMatch(d, /<option value=\{PROJECTS_TYPE\}>/);                 // no longer inside the Type menu
+  assert.match(d, /isProjects \? \(\s*<select value=\{more\.stage\}/);          // Type menu → stage on developments
+  const m = read('../components/MobileMarketplace.js');
+  assert.match(m, /tr\(lang, 'Proyectos', 'Projects', 'Lançamentos'\)/);         // third segment on phones
+  assert.doesNotMatch(m, /<Pill label=\{tr\(lang, 'Proyectos en desarrollo'/);  // not a type pill any more
+  assert.equal((m.match(/<MoreRow k="stage" \/>/g) || []).length, 1);
+  const p = read('../components/MoreFilters.js');
+  assert.doesNotMatch(p, /<Row k="stage" \/>/);
+});

@@ -283,8 +283,8 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     } catch { /* keep current */ }
   };
 
-  const activeCount = (typeF !== 'all' ? 1 : 0) + (priceF !== 'all' ? 1 : 0) + (bedF !== 'all' ? 1 : 0) + (barrioF !== 'all' ? 1 : 0) + (sellerF !== 'all' ? 1 : 0) + (heightF !== 'all' ? 1 : 0) + moreCount(more, { projects: isProjects });
-  const clearAll = () => { setTypeF('all'); setPriceF('all'); setBedF('all'); setBarrioF('all'); setSellerF('all'); setHeightF('all'); setMore({ ...MORE_DEFAULTS }); };
+  const activeCount = (typeF !== 'all' && !isProjects ? 1 : 0) + (priceF !== 'all' ? 1 : 0) + (bedF !== 'all' ? 1 : 0) + (barrioF !== 'all' ? 1 : 0) + (sellerF !== 'all' ? 1 : 0) + (heightF !== 'all' ? 1 : 0) + moreCount(more, { projects: isProjects });
+  const clearAll = () => { setTypeF(isProjects ? PROJECTS_TYPE : 'all'); setPriceF('all'); setBedF('all'); setBarrioF('all'); setSellerF('all'); setHeightF('all'); setMore({ ...MORE_DEFAULTS }); };
   // a row of the "More filters" options (tap the chosen one again → any)
   const MoreRow = ({ k }) => <div className="flex flex-wrap gap-2.5">{MORE_OPTIONS[k].filter((o) => o[0] !== 'all').map((o) => <Pill key={o[0]} label={optLabel(o, lang)} on={more[k] === o[0]} onClick={() => setMore({ ...more, [k]: more[k] === o[0] ? 'all' : o[0] })} />)}</div>;
   const nf = (x) => x.toLocaleString(loc(lang));
@@ -664,9 +664,14 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
       {/* EN VENTA / EN ALQUILER */}
       <div className="px-4 pb-3">
         <div className="flex bg-card border-[1.5px] border-ink rounded-pill p-1">
+          {/* + Development projects (owner 2026-12-06: their own button, not a Type; the Type filter hides while on) */}
           {[['venta', X.forSale], ['alquiler', X.forRent]].map(([k, lb]) => (
-            <button key={k} onClick={() => setMode(k)} className={`flex-1 text-center py-[11px] rounded-pill text-[15px] font-bold ${mode === k ? 'bg-ink text-paper' : 'text-ink'}`}>{lb}</button>
+            <button key={k} onClick={() => { if (isProjects) setTypeF('all'); setMode(k); }} className={`flex-1 text-center py-[11px] rounded-pill text-[15px] font-bold ${!isProjects && mode === k ? 'bg-ink text-paper' : 'text-ink'}`}>{lb}</button>
           ))}
+          {(projectsOn || isProjects) && (
+            <button onClick={() => { if (!isProjects) { track('projects_type_filter', { from: 'propiedades_button' }); setTypeF(PROJECTS_TYPE); } }} aria-pressed={isProjects}
+              className={`flex-1 text-center py-[11px] rounded-pill text-[15px] font-bold whitespace-nowrap ${isProjects ? 'bg-ink text-paper' : 'text-ink'}`}>{tr(lang, 'Proyectos', 'Projects', 'Lançamentos')}</button>
+          )}
         </div>
       </div>
 
@@ -677,7 +682,9 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
             <SlidersIcon /><span className="text-[14px] font-bold">{X.filters}</span>
             {activeCount ? <span className="min-w-[20px] h-5 rounded-full bg-paper text-ink flex items-center justify-center px-[5px] font-mono text-[11px]">{activeCount}</span> : null}
           </button>
-          {[[X.type, typeF !== 'all', typeF !== 'all' ? typePillLabel(typeF, lang) : X.type], [X.price, priceF !== 'all', priceF !== 'all' ? (buckets.find((b) => b.k === priceF)?.l || X.price) : X.price], [X.beds, bedF !== 'all', bedF !== 'all' ? `${bedF}+` : X.beds]].map(([base, on, label], i) => (
+          {[(isProjects
+            ? [moreTxt('stage', lang), more.stage !== 'all', more.stage !== 'all' ? optLabel(MORE_OPTIONS.stage.find((o) => o[0] === more.stage) || ['all', ''], lang) : moreTxt('stage', lang)]
+            : [X.type, typeF !== 'all', typeF !== 'all' ? typePillLabel(typeF, lang) : X.type]), [X.price, priceF !== 'all', priceF !== 'all' ? (buckets.find((b) => b.k === priceF)?.l || X.price) : X.price], [X.beds, bedF !== 'all', bedF !== 'all' ? `${bedF}+` : X.beds]].map(([base, on, label], i) => (
             <button key={i} onClick={openFilters} className={`shrink-0 flex items-center gap-1.5 border-[1.5px] rounded-pill h-10 pl-4 pr-3 ${on ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/30 text-ink'}`}>
               <span className="text-[14px] font-medium">{label}</span><span className="text-[11px] opacity-70">▾</span>
             </button>
@@ -795,7 +802,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
         const setTypeF = upd('typeF'), setPriceF = upd('priceF'), setBedF = upd('bedF'), setBarrioF = upd('barrioF'), setSellerF = upd('sellerF'), setHeightF = upd('heightF'), setMore = upd('more');
         const isProjects = typeF === PROJECTS_TYPE;
         const MoreRow = ({ k }) => <div className="flex flex-wrap gap-2.5">{MORE_OPTIONS[k].filter((o) => o[0] !== 'all').map((o) => <Pill key={o[0]} label={optLabel(o, lang)} on={more[k] === o[0]} onClick={() => setMore({ ...more, [k]: more[k] === o[0] ? 'all' : o[0] })} />)}</div>;
-        const clearAll = () => setDraft({ typeF: 'all', priceF: 'all', bedF: 'all', barrioF: 'all', sellerF: 'all', heightF: 'all', more: { ...MORE_DEFAULTS } });
+        const clearAll = () => setDraft({ typeF: isProjects ? PROJECTS_TYPE : 'all', priceF: 'all', bedF: 'all', barrioF: 'all', sellerF: 'all', heightF: 'all', more: { ...MORE_DEFAULTS } });
         const count = draftCount ?? liveCount;
         return (
         <div className="fixed inset-0 z-[500] bg-ink/40 flex items-end" onClick={closeFilters}>
@@ -806,15 +813,17 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
               <button onClick={closeFilters} className="border-[1.5px] border-ink/30 rounded-pill px-[18px] py-2 text-[14px] font-medium">{X.close}</button>
             </div>
             <div className="px-5 overflow-y-auto flex-1 pb-3">
+              {isProjects && (<><Section>{moreTxt('stage', lang)}</Section><MoreRow k="stage" /></>)}
+              {!isProjects && (<>
               <Section>{X.propType}</Section>
-              <div className="flex flex-wrap gap-2.5">{(projectsOn || typeF === PROJECTS_TYPE) && <Pill label={tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')} on={typeF === PROJECTS_TYPE} onClick={() => { if (typeF !== PROJECTS_TYPE) track('projects_type_filter', { from: 'propiedades_mobile' }); setTypeF(typeF === PROJECTS_TYPE ? 'all' : PROJECTS_TYPE); }} />}{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}</div>
+              <div className="flex flex-wrap gap-2.5">{TYPE_PILLS.map((tp) => <Pill key={tp.k} label={tp[lang] || tp.es} on={typeF === tp.k} onClick={() => setTypeF(typeF === tp.k ? 'all' : tp.k)} />)}</div>
+              </>)}
               <Section>{X.priceUsd}</Section>
               <div className="flex flex-wrap gap-2.5">{buckets.map((b) => <Pill key={b.k} label={b.l} on={priceF === b.k} onClick={() => setPriceF(priceF === b.k ? 'all' : b.k)} />)}</div>
               <Section>{X.bedrooms}</Section>
               <div className="flex flex-wrap gap-2.5">{['1', '2', '3', '4'].map((b) => <Pill key={b} label={`${b}+`} on={bedF === b} onClick={() => setBedF(bedF === b ? 'all' : b)} />)}</div>
               {isProjects ? (
                 <>
-                  <Section>{moreTxt('stage', lang)}</Section><MoreRow k="stage" />
                   <Section>{moreTxt('delivery', lang)}</Section><MoreRow k="delivery" />
                 </>
               ) : (
