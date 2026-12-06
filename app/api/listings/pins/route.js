@@ -18,7 +18,7 @@ const cachedPins = unstable_cache(
 
 export async function GET(req) {
   const sp = req.nextUrl.searchParams;
-  const p = Object.fromEntries(['op', 'type', 'beds', 'priceMin', 'priceMax', 'barrio', 'seller', 'q', 'place', 'height'].map((k) => [k, sp.get(k) || '']));
+  const p = Object.fromEntries(['op', 'type', 'beds', 'priceMin', 'priceMax', 'barrio', 'seller', 'q', 'place', 'height', 'verified', 'baths', 'parking', 'areaMin', 'areaMax', 'days', 'photos', 'stage', 'delivery', 'developer'].map((k) => [k, sp.get(k) || '']));
   // Type "Proyectos en desarrollo": one pin per development (lib/devpack/projectSearch.js)
   if (isProjectsType(p.type)) {
     const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);

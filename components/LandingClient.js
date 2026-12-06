@@ -175,7 +175,7 @@ export default function LandingClient({ featured = [], count = 0, tickerData = [
             {t.chips.map((c) => (
               <Link key={c} href={`/propiedades?q=${encodeURIComponent(c)}`} className="text-[13px] font-medium px-3.5 py-[7px] border border-ink/25 rounded-pill bg-card">{c}</Link>
             ))}
-            {presaleOn && <Link href="/proyectos" className="text-[13px] font-semibold px-3.5 py-[7px] border border-ink rounded-pill bg-card">{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</Link>}
+            {presaleOn && <Link href="/propiedades?type=proyectos" className="text-[13px] font-semibold px-3.5 py-[7px] border border-ink rounded-pill bg-card">{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</Link>}
           </div>
         </div>
         <div className="flex flex-row md:flex-col items-center justify-center gap-2.5 md:gap-3.5 mt-1.5 md:mt-0">

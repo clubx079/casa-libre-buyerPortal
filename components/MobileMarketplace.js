@@ -24,6 +24,8 @@ import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import { ProjectSearchCardMobile, projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
 import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
+import { SlidersIcon } from '@/components/MoreFilters';
+import { MORE_DEFAULTS, MORE_OPTIONS, optLabel, moreParams, moreCount, txt as moreTxt } from '@/lib/moreFilters';
 import { StickyAppBadges } from '@/components/AppBadges';
 import AuthButton from '@/components/AuthButton';
 import { track } from '@/lib/analytics';
@@ -46,7 +48,7 @@ const TXT = {
 
 // Same types as the desktop filter and the List-a-property form (lib/propertyTypeOptions.js).
 const TYPE_PILLS = PROPERTY_TYPES.map((t) => ({ k: t.key, es: t.es, en: t.en, pt: t.pt }));
-const typePillLabel = (k, lang) => { const o = TYPE_PILLS.find((x) => x.k === k); return o ? o[lang] || o.es : ''; };
+const typePillLabel = (k, lang) => { if (k === 'proyectos') return tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos'); const o = TYPE_PILLS.find((x) => x.k === k); return o ? o[lang] || o.es : ''; };
 
 const priceBuckets = (mode, lang) => mode === 'alquiler'
   ? [{ k: 'p1', l: tr(lang, 'Hasta $500', 'Under $500', 'Até $500'), t: (v) => v < 500 },
@@ -103,6 +105,10 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
   const [showZoning, setShowZoning] = useState(false);
   const [barrioF, setBarrioF] = useState('all');
   const [sellerF, setSellerF] = useState('all');
+  // "More filters" (lib/moreFilters.js — same list as the desktop panel); "Listed by" stays sellerF here
+  const [more, setMore] = useState(MORE_DEFAULTS);
+  const isProjects = typeF === PROJECTS_TYPE;
+  const moreQ = moreParams(more, { projects: isProjects });
   const [sort, setSort] = useState('relevancia');
   const [view, setView] = useState('list');
   // "My location" / "Near me" — real user coords (country-agnostic; COUNTRY.mapCenter
@@ -158,7 +164,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
       : { p1: { priceMax: 80000 }, p2: { priceMin: 80000, priceMax: 200000 }, p3: { priceMin: 200000, priceMax: 400000 }, p4: { priceMin: 400000 } };
     return bands[priceF] || {};
   };
-  const searchBody = (pageN) => ({ op: mode, type: typeF === 'all' ? undefined : typeF, beds: bedF === 'all' ? undefined : bedF, q: q || undefined, place: placeId || undefined, barrio: barrioF === 'all' ? undefined : barrioF, seller: sellerF === 'all' ? undefined : sellerF, height: heightF === 'all' ? undefined : heightF, sort, page: pageN, pageSize: PER_PAGE, ...priceBoundsFor(), ...(area || {}) });
+  const searchBody = (pageN) => ({ op: mode, type: typeF === 'all' ? undefined : typeF, beds: bedF === 'all' ? undefined : bedF, q: q || undefined, place: placeId || undefined, barrio: barrioF === 'all' ? undefined : barrioF, seller: sellerF === 'all' ? undefined : sellerF, height: heightF === 'all' ? undefined : heightF, sort, page: pageN, pageSize: PER_PAGE, ...priceBoundsFor(), ...moreQ, ...(area || {}) });
   const pinsUrl = () => {
     const p = new URLSearchParams(); p.set('op', mode);
     if (typeF !== 'all') p.set('type', typeF);
@@ -168,6 +174,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     if (barrioF !== 'all') p.set('barrio', barrioF);
     if (sellerF !== 'all') p.set('seller', sellerF);
     if (heightF !== 'all') p.set('height', heightF);
+    for (const [k, v] of Object.entries(moreQ)) p.set(k, v);
     const pb = priceBoundsFor();
     if (pb.priceMin != null) p.set('priceMin', pb.priceMin);
     if (pb.priceMax != null) p.set('priceMax', pb.priceMax);
@@ -194,7 +201,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     }, doSearch ? 220 : 0);
     return () => clearTimeout(tmo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, typeF, priceF, bedF, barrioF, sellerF, heightF, q, placeId, sort]);
+  }, [mode, typeF, priceF, bedF, barrioF, sellerF, heightF, q, placeId, sort, JSON.stringify(moreQ)]);
 
   // The visitor moved the map (or chose "Show all") → reload the list only.
   const areaFirstRun = useRef(true);
@@ -277,8 +284,10 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
     } catch { /* keep current */ }
   };
 
-  const activeCount = (typeF !== 'all' ? 1 : 0) + (priceF !== 'all' ? 1 : 0) + (bedF !== 'all' ? 1 : 0) + (barrioF !== 'all' ? 1 : 0) + (sellerF !== 'all' ? 1 : 0) + (heightF !== 'all' ? 1 : 0);
-  const clearAll = () => { setTypeF('all'); setPriceF('all'); setBedF('all'); setBarrioF('all'); setSellerF('all'); setHeightF('all'); };
+  const activeCount = (typeF !== 'all' ? 1 : 0) + (priceF !== 'all' ? 1 : 0) + (bedF !== 'all' ? 1 : 0) + (barrioF !== 'all' ? 1 : 0) + (sellerF !== 'all' ? 1 : 0) + (heightF !== 'all' ? 1 : 0) + moreCount(more, { projects: isProjects });
+  const clearAll = () => { setTypeF('all'); setPriceF('all'); setBedF('all'); setBarrioF('all'); setSellerF('all'); setHeightF('all'); setMore({ ...MORE_DEFAULTS }); };
+  // a row of the "More filters" options (tap the chosen one again → any)
+  const MoreRow = ({ k }) => <div className="flex flex-wrap gap-2.5">{MORE_OPTIONS[k].filter((o) => o[0] !== 'all').map((o) => <Pill key={o[0]} label={optLabel(o, lang)} on={more[k] === o[0]} onClick={() => setMore({ ...more, [k]: more[k] === o[0] ? 'all' : o[0] })} />)}</div>;
   const nf = (x) => x.toLocaleString(loc(lang));
 
   // lazy feature images for visible cards
@@ -650,7 +659,7 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
       <div className="pb-3 overflow-x-auto no-scrollbar">
         <div className="flex gap-2 px-4 w-max">
           <button onClick={() => setFiltersOpen(true)} className={`shrink-0 flex items-center gap-2 border-[1.5px] rounded-pill h-10 pl-4 ${activeCount ? 'bg-ink text-paper border-ink pr-2' : 'bg-card border-ink/30 text-ink pr-4'}`}>
-            <span className="text-[14px] font-bold">{X.filters}</span>
+            <SlidersIcon /><span className="text-[14px] font-bold">{X.filters}</span>
             {activeCount ? <span className="min-w-[20px] h-5 rounded-full bg-paper text-ink flex items-center justify-center px-[5px] font-mono text-[11px]">{activeCount}</span> : null}
           </button>
           {[[X.type, typeF !== 'all', typeF !== 'all' ? typePillLabel(typeF, lang) : X.type], [X.price, priceF !== 'all', priceF !== 'all' ? (buckets.find((b) => b.k === priceF)?.l || X.price) : X.price], [X.beds, bedF !== 'all', bedF !== 'all' ? `${bedF}+` : X.beds]].map(([base, on, label], i) => (
@@ -658,6 +667,13 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
               <span className="text-[14px] font-medium">{label}</span><span className="text-[11px] opacity-70">▾</span>
             </button>
           ))}
+          {/* quick "Verified" button (Roland: "a quick button and you just click it and you can see all the verified sellers") */}
+          {!isProjects && (
+            <button onClick={() => setMore({ ...more, verified: !more.verified })} aria-pressed={more.verified} className={`shrink-0 flex items-center gap-1.5 border-[1.5px] rounded-pill h-10 px-4 ${more.verified ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/30 text-ink'}`}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              <span className="text-[14px] font-medium">{moreTxt('verifiedQuick', lang)}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -780,18 +796,36 @@ export default function MobileMarketplace({ initialListings = [], initialCount =
               <div className="flex flex-wrap gap-2.5">{buckets.map((b) => <Pill key={b.k} label={b.l} on={priceF === b.k} onClick={() => setPriceF(priceF === b.k ? 'all' : b.k)} />)}</div>
               <Section>{X.bedrooms}</Section>
               <div className="flex flex-wrap gap-2.5">{['1', '2', '3', '4'].map((b) => <Pill key={b} label={`${b}+`} on={bedF === b} onClick={() => setBedF(bedF === b ? 'all' : b)} />)}</div>
-              {barrios.length > 0 && (<><Section>{X.barrio}</Section><div className="flex flex-wrap gap-2.5">{barrios.map((nb) => <Pill key={nb} label={nb} on={barrioF === nb} onClick={() => setBarrioF(barrioF === nb ? 'all' : nb)} />)}</div></>)}
-              {zoningOn && (
+              {isProjects ? (
+                <>
+                  <Section>{moreTxt('stage', lang)}</Section><MoreRow k="stage" />
+                  <Section>{moreTxt('delivery', lang)}</Section><MoreRow k="delivery" />
+                </>
+              ) : (
+                <>
+                  <Section>{moreTxt('verifiedQuick', lang)}</Section>
+                  <div className="flex flex-wrap gap-2.5">
+                    <Pill label={moreTxt('verified', lang)} on={more.verified} onClick={() => setMore({ ...more, verified: !more.verified })} />
+                    <Pill label={moreTxt('photos', lang)} on={more.photos} onClick={() => setMore({ ...more, photos: !more.photos })} />
+                  </div>
+                  <Section>{moreTxt('baths', lang)}</Section><MoreRow k="baths" />
+                  <Section>{moreTxt('parking', lang)}</Section><MoreRow k="parking" />
+                  <Section>{moreTxt('size', lang)}</Section><MoreRow k="size" />
+                  <Section>{moreTxt('days', lang)}</Section><MoreRow k="days" />
+                </>
+              )}
+              {!isProjects && barrios.length > 0 && (<><Section>{X.barrio}</Section><div className="flex flex-wrap gap-2.5">{barrios.map((nb) => <Pill key={nb} label={nb} on={barrioF === nb} onClick={() => setBarrioF(barrioF === nb ? 'all' : nb)} />)}</div></>)}
+              {zoningOn && !isProjects && (
                 <>
                   <Section>{tr(lang, 'Zonificación · Asunción', 'Zoning · Asunción', 'Zoneamento · Asunción')}</Section>
                   <div className="flex flex-wrap gap-2.5">{CATEGORIES.filter((c) => c.id !== 'otro').map((c) => <Pill key={c.id} label={c[lang] || c.es} on={heightF === c.id} onClick={() => setHeightF(heightF === c.id ? 'all' : c.id)} />)}</div>
                 </>
               )}
-              <Section>{X.listedBy}</Section>
-              <div className="flex flex-wrap gap-2.5">
+              {!isProjects && <Section>{X.listedBy}</Section>}
+              {!isProjects && <div className="flex flex-wrap gap-2.5">
                 <Pill label={X.ownerDirect} on={sellerF === 'owner'} onClick={() => setSellerF(sellerF === 'owner' ? 'all' : 'owner')} />
                 <Pill label={X.agent} on={sellerF === 'agent'} onClick={() => setSellerF(sellerF === 'agent' ? 'all' : 'agent')} />
-              </div>
+              </div>}
             </div>
             <div className="flex gap-3 p-5 pb-8 border-t border-ink/8">
               <button onClick={clearAll} className="flex-1 py-3.5 rounded-pill border-[1.5px] border-ink text-[15px] font-medium">{X.clearAll}</button>

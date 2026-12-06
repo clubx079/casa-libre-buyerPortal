@@ -16,6 +16,8 @@ import ListingTags from '@/components/devpack/ListingTags';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 import ProjectSearchCard, { projectPill, projectPopupHtml } from '@/components/devpack/ProjectSearchCard';
 import { PROJECTS_TYPE } from '@/lib/devpack/projectSearch';
+import MoreFilters from '@/components/MoreFilters';
+import { MORE_DEFAULTS, moreParams, moreCount, txt as moreTxt } from '@/lib/moreFilters';
 import { StickyAppBadges } from '@/components/AppBadges';
 import { useSellFlow } from '@/components/SellFlow';
 import { track } from '@/lib/analytics';
@@ -118,6 +120,10 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
   const projectsOn = useDevpackVisible();
   const [priceF, setPriceF] = useState('all');
   const [bedF, setBedF] = useState('all');
+  // "More filters" (the sliders button, lib/moreFilters.js) + the quick "Verified" button
+  const [more, setMore] = useState(MORE_DEFAULTS);
+  const isProjects = typeF === PROJECTS_TYPE;
+  const moreQ = moreParams(more, { projects: isProjects });
   const [heightF, setHeightF] = useState('all');     // allowed building height (Asunción zoning)
   const [showZoning, setShowZoning] = useState(false);
   const [sortBy, setSortBy] = useState('relevancia');
@@ -210,7 +216,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     return priceF === 'p1' ? { priceMax: 100000 } : priceF === 'p2' ? { priceMin: 100000, priceMax: 200000 } : { priceMin: 200000 };
   };
   const bedsParam = bedF === 'all' ? undefined : bedF.replace(/\D/g, '');
-  const searchBody = (pageN) => ({ op: filter, type: typeF === 'all' ? undefined : typeF, beds: bedsParam, q: query || undefined, place: placeId || undefined, height: heightF === 'all' ? undefined : heightF, sort: sortBy, page: pageN, pageSize: PER_PAGE, ...priceBounds(), ...(area || {}) });
+  const searchBody = (pageN) => ({ op: filter, type: typeF === 'all' ? undefined : typeF, beds: bedsParam, q: query || undefined, place: placeId || undefined, height: heightF === 'all' ? undefined : heightF, sort: sortBy, page: pageN, pageSize: PER_PAGE, ...priceBounds(), ...moreQ, ...(area || {}) });
   const pinsUrl = () => {
     const p = new URLSearchParams();
     if (filter !== 'all') p.set('op', filter);
@@ -222,6 +228,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     const pb = priceBounds();
     if (pb.priceMin != null) p.set('priceMin', pb.priceMin);
     if (pb.priceMax != null) p.set('priceMax', pb.priceMax);
+    for (const [k, v] of Object.entries(moreQ)) p.set(k, v);
     return `/api/listings/pins?${p.toString()}`;
   };
 
@@ -245,7 +252,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     }, doSearch ? 220 : 0);
     return () => clearTimeout(tmo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, typeF, priceF, bedF, heightF, query, placeId, sortBy]);
+  }, [filter, typeF, priceF, bedF, heightF, query, placeId, sortBy, JSON.stringify(moreQ)]);
 
   // The visitor moved the map (or chose "Show all") → reload the list only; the pins
   // on the map stay as they are.
@@ -665,7 +672,7 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
     cluster.addMarkers(markers);
     // Default view stays zoomed on Asunción; only auto-fit to the results once
     // the user actually filters/searches (Buy/Rent/All keep the default view).
-    const isFiltered = typeF !== 'all' || priceF !== 'all' || bedF !== 'all' || heightF !== 'all' || !!query || !!placeId;
+    const isFiltered = typeF !== 'all' || priceF !== 'all' || bedF !== 'all' || heightF !== 'all' || !!query || !!placeId || moreCount(more, { projects: isProjects }) > 0;
     // Don't refit while near-me is locked, nor on the toggle itself (so deselect
     // can restore the previous view instead of snapping to the filtered bounds).
     // A picked place with its outline loaded is fitted to its own box (placeArea effect).
@@ -798,12 +805,16 @@ export default function MarketplaceClient({ initialListings = [], initialCount =
         <select value={bedF} onChange={(e) => setBedF(e.target.value)} className={selCls}>
           {Object.entries(m.beds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {zoningOn && (
-          <select value={heightF} onChange={(e) => setHeightF(e.target.value)} className={selCls} title={tr(lang, 'Zonificación: cuántos pisos permite construir la ciudad (solo Asunción)', 'Zoning: how high the city allows building (Asunción only)', 'Zoneamento: quantos andares a cidade permite construir (só Asunción)')}>
-            <option value="all">{tr(lang, 'Zonificación · Asunción', 'Zoning · Asunción', 'Zoneamento · Asunción')}</option>
-            {CATEGORIES.filter((c) => c.id !== 'otro').map((c) => <option key={c.id} value={c.id}>{c[lang] || c.es}</option>)}
-          </select>
+        {/* quick "Verified" button (Roland: "a quick button and you just click it and you can see all the verified sellers") */}
+        {!isProjects && (
+          <button type="button" onClick={() => setMore({ ...more, verified: !more.verified })} aria-pressed={more.verified} className={`${chipCls(more.verified)} inline-flex items-center gap-1.5`}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+            {moreTxt('verifiedQuick', lang)}
+          </button>
         )}
+        {/* "Filters" (sliders icon) → the drop-down with every other filter; zoning lives there now */}
+        <MoreFilters lang={lang} value={more} onChange={setMore} projects={isProjects} height={heightF} setHeight={setHeightF}
+          zoning={zoningOn && !isProjects ? CATEGORIES.filter((c) => c.id !== 'otro') : null} count={count} />
         {/* view toggle — mockup .view-toggle, right-aligned, mobile only */}
         <div className="ml-auto md:hidden inline-flex items-center border-[1.5px] border-ink rounded-pill p-[3px] bg-card">
           {[['list', m.listView], ['map', m.mapView]].map(([v, label]) => (

@@ -1,6 +1,5 @@
-// /proyectos/[ciudad]/[proyecto] — project page (a live project of an approved developer whose plan is on).
+// /proyectos/[ciudad]/[proyecto] — project page, built like the property page (own nav; no MarketingShell) (a live project of an approved developer whose plan is on).
 import { notFound } from 'next/navigation';
-import MarketingShell from '@/components/MarketingShell';
 import ProjectDetail from '@/components/devpack/ProjectDetail';
 import { getLiveProject, getLiveProjects, getConfig } from '@/lib/devpack/data';
 import { availableUnits, projectPath } from '@/lib/devpack/view';
@@ -46,15 +45,15 @@ export default async function Page({ params }) {
     },
     breadcrumbLd([
       { name: 'Casa Libre', url: SITE },
-      { name: 'Proyectos', url: `${SITE}/proyectos` },
-      { name: p.city, url: `${SITE}/proyectos/${p.citySlug}` },
+      { name: 'Proyectos en desarrollo', url: `${SITE}/propiedades?type=proyectos` },
+      { name: p.city, url: `${SITE}/propiedades?type=proyectos&q=${encodeURIComponent(p.city)}` },
       { name: p.name, url },
     ]),
   ];
   return (
-    <MarketingShell>
+    <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, LT_ESC) }} />
-      <ProjectDetail project={p} others={others} nearby={nearby} />
-    </MarketingShell>
+      <ProjectDetail project={p} others={others} nearby={nearby} url={url} />
+    </>
   );
 }
