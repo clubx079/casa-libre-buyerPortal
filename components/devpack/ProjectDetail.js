@@ -118,7 +118,6 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
     d?.website && [tr(lang, 'Sitio web', 'Website', 'Site'), d.website, 'website'],
     d?.instagram && ['Instagram', d.instagram, 'instagram'],
     d?.facebook && ['Facebook', d.facebook, 'facebook'],
-    hasGeo && [tr(lang, 'Cómo llegar', 'Directions', 'Como chegar'), `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`, 'directions'],
   ].filter(Boolean);
 
   const Tile = ({ src, i, main }) => (
@@ -315,7 +314,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
               </a>
             )}
             {links.length > 0 && (
-              <div className="mt-4 pt-3.5 border-t border-ink/12 flex flex-wrap gap-x-4 gap-y-2">
+              <div className="mt-4 pt-3.5 border-t border-ink/12 flex flex-wrap justify-center gap-x-5 gap-y-2">
                 {links.map(([label, href, kind]) => (
                   <a key={kind} href={href} target="_blank" rel="noopener noreferrer nofollow" onClick={() => track('project_link_click', { project_id: p.id, link: kind })}
                     className="text-[12.5px] font-semibold underline underline-offset-2 decoration-ink/30 hover:decoration-ink">{label}</a>
