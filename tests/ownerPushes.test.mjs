@@ -148,3 +148,21 @@ test('a table this country database lacks is skipped, the rest still runs', asyn
   assert.equal(r.drafts, 1);
   assert.equal(sent.length, 1);
 });
+
+test('admin settings: "someone is interested" switched off → no push; own text with {listing}', async () => {
+  const { db, sent, send } = setup();
+  db.seed('push_settings', [{ kind: 'contact', enabled: false }]);
+  const off = await pushContactToOwner(db, send, { propertyId: P1, now: DAY });
+  assert.equal(off.skipped, 'off');
+  db.tables.push_settings[0] = { kind: 'contact', enabled: true, title: 'Nuevo interesado', body: 'Alguien vio {listing}' };
+  await pushContactToOwner(db, send, { propertyId: P1, now: DAY });
+  assert.equal(sent.at(-1).title, 'Nuevo interesado');
+  assert.equal(sent.at(-1).body, 'Alguien vio Casa · Villa Morra');
+});
+
+test('admin settings: owner hours changed → noon is outside 13–18', async () => {
+  const { db, send } = setup();
+  db.seed('push_settings', [{ kind: 'owner', enabled: true, config: { hourFrom: 13, hourTo: 18 } }]);
+  const r = await runOwnerPushes(db, send, { now: DAY, countryCode: 'py' });
+  assert.equal(r.skipped, 'night');
+});

@@ -26,6 +26,7 @@ import { getClientIP } from '@/lib/ip';
 import { agreed, agreementRecord } from '@/lib/listingAgreement';
 import { makeSignals } from '@/lib/samePerson';
 import { listingQuota } from '@/lib/listingQuota';
+import { takeCredit, attachCredit, releaseCredit, creditRecord } from '@/lib/listingCredits';
 import { usd } from '@/lib/paidListings';
 import { localPrice } from '@/lib/localPrice';
 import { stripe } from '@/lib/stripe';
@@ -113,7 +114,14 @@ export async function POST(req) {
   // duplicate is never charged.
   const signals = makeSignals({ deviceId: get('device_id') || req.cookies?.get?.('cl_did')?.value, fp: get('device_fp'), ip: getClientIP(req) });
   const quota = stripe && !dup ? await listingQuota(dbApi, { uid: session.uid, signals, phone: contactPhone, phonePrefix: COUNTRY.phonePrefix, countryCode: COUNTRY.code }).catch(() => null) : null;
-  const payFirst = !!quota?.paymentRequired;
+  let payFirst = !!quota?.paymentRequired;
+  // The month's free listings are used up but the account has a gift credit (the selected offer /
+  // the completed-profile bonus — lib/listingCredits.js) → this listing spends it, free.
+  let credit = null;
+  if (quota?.enabled && !payFirst && quota.useCredit) {
+    credit = await takeCredit(dbApi, { userId: session.uid }).catch(() => null);
+    if (!credit) payFirst = true;   // spent a moment ago by another publish
+  }
 
   const slug = `${slugify(`${property_type}-${neighborhood}`) || 'propiedad'}-${Date.now().toString(36)}`;
   // Geocode runs in PARALLEL with the DB insert + photo uploads below (it's the
@@ -158,6 +166,7 @@ export async function POST(req) {
       // "I agree to the Listing Agreement" ticked on the last step (lib/listingAgreement.js)
       ...(agreed(get('agreement')) ? { listing_agreement: agreementRecord(null, { ip: getClientIP(req), via: 'publish' }) } : {}),
       ...(dup ? { duplicate_of: dup.id } : {}),
+      ...(credit ? { listing_credit: creditRecord(credit) } : {}),
       ...(payFirst ? { paid_listing: { state: 'pending', price_cents: quota.priceCents, list_cents: quota.listCents, discount_pct: quota.discountPct, days: quota.days } } : {}),
       moderation: dup ? { state: 'duplicate', duplicate_of: dup.id, same_photos: `${dup.matched}/${dup.total}` } : payFirst ? { state: 'awaiting_payment' } : { state: 'scanning', started_at: new Date().toISOString() } },
   };
@@ -174,9 +183,11 @@ export async function POST(req) {
     const res = await insert('properties', row, { returning: 'representation' });
     created = Array.isArray(res) ? res[0] : res;
   } catch (e) {
+    if (credit) await releaseCredit(dbApi, credit.id).catch(() => {});
     return NextResponse.json({ error: 'insert_failed', detail: e?.message || String(e) }, { status: 500 });
   }
   const propertyId = created?.id;
+  if (credit && propertyId) await attachCredit(dbApi, credit.id, propertyId).catch(() => {});
   // The listing's phone becomes the profile phone when the profile has none (lib/profilePhone.js).
   await saveListingPhoneToProfile(dbApi, session.uid, contactPhone, COUNTRY.phonePrefix).catch(() => {});
   // Buyer or seller: the account has listed (users.first_listed_at); no type yet → seller.
@@ -258,7 +269,8 @@ export async function POST(req) {
   }
   // A free listing while the paywall is on → one ledger row, so deleting it later
   // doesn't give the free slot back (lib/listingQuota.js).
-  if (quota?.enabled && propertyId) {
+  // (a listing that spent a gift credit has the credit row as its record instead)
+  if (quota?.enabled && propertyId && !credit) {
     try { await insert('payments', { user_id: session.uid, property_id: propertyId, kind: 'listing_free', amount_usd: 0, currency: 'usd', status: 'free' }, { returning: 'minimal' }); } catch {}
   }
 

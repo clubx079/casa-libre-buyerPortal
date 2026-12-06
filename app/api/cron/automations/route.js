@@ -28,11 +28,15 @@ import { runListingHeld, LISTING_HELD_ID } from '@/lib/automations/listingHeld';
 import { runSavesMilestone, SAVES_AUTOMATION_ID } from '@/lib/automations/savesMilestone';
 import { runPaymentFollowup, PAYMENT_FOLLOWUP_ID, paymentFollowupConfig, OFFER_DAYS as GIFT_OFFER_DAYS } from '@/lib/automations/paymentFollowup';
 import { fetchListingViews, viewsConfigured } from '@/lib/posthogViews';
-import { sendPush } from '@/lib/push';
+import { sendPush, sendTokenPushes, checkReceipts } from '@/lib/push';
 import { runDeletedAsk } from '@/lib/listingDeleted';
 import { runOwnerPushes } from '@/lib/ownerPushes';
+import { runBuyerPushes } from '@/lib/buyerPushes';
+import { loadPushSettings } from '@/lib/pushCatalog';
+import { runScheduledCampaigns } from '@/lib/pushCampaigns';
 import { runReferralsCron, runReferralPromoCron } from '@/lib/referrals/run';
 import { runProfileNudge, PROFILE_NUDGE_ID } from '@/lib/automations/profileNudge';
+import { runProfileBonus, PROFILE_BONUS_ID } from '@/lib/automations/profileBonus';
 import { runPhotoFace, PHOTO_FACE_ID, PHOTO_WRONG_ID } from '@/lib/automations/photoFace';
 import { classifyMissingKinds } from '@/lib/profilePhotoKindScan';
 import { runNewsletter, NEWSLETTER_ID } from '@/lib/automations/newsletter';
@@ -57,9 +61,24 @@ async function handle(req) {
 
   // Owner push notifications (views milestones, highlight ending, unfinished drafts) —
   // daytime only, independent of the email automations below. lib/ownerPushes.js
+  // On / off, hours, limits and texts: admin → Notifications → Settings (push_settings, lib/pushCatalog.js).
+  const pushSettings = await loadPushSettings(db);
+  // Delivery receipts of the last day's pushes first: failed ones are logged as errors and phones
+  // that no longer exist are switched off before today's sends (lib/push.js checkReceipts).
+  const pushReceipts = await checkReceipts(db).catch((e) => ({ error: e?.message || 'receipts_failed' }));
   const pushes = process.env.PUSH_AUTOMATIONS === 'off'
     ? { skipped: 'off' }
-    : await runOwnerPushes(db, (o) => sendPush(db, o), { now: new Date(), countryCode: COUNTRY.code }).catch((e) => ({ error: e?.message || 'push_failed' }));
+    : await runOwnerPushes(db, (o) => sendPush(db, o), { now: new Date(), countryCode: COUNTRY.code, settings: pushSettings }).catch((e) => ({ error: e?.message || 'push_failed' }));
+  // Buyer push notifications — one a day per phone (guests too), 10:00–19:59 local, after the
+  // owner pushes so a phone that just got one of those is left alone today. lib/buyerPushes.js
+  // Off switch: BUYER_PUSHES=off. Needs migration 034 (push_tokens.interests); before it, it errors harmlessly.
+  const buyerPushes = process.env.PUSH_AUTOMATIONS === 'off' || process.env.BUYER_PUSHES === 'off'
+    ? { skipped: 'off' }
+    : await runBuyerPushes(db, (msgs) => sendTokenPushes(db, msgs), { now: new Date(), countryCode: COUNTRY.code, settings: pushSettings }).catch((e) => ({ error: e?.message || 'buyer_push_failed' }));
+
+  // Notifications the team scheduled (admin → Notifications → Send, lib/pushCampaigns.js).
+  // Not affected by PUSH_AUTOMATIONS / BUYER_PUSHES: a person chose to send them.
+  const pushCampaigns = await runScheduledCampaigns(db, (msgs) => sendTokenPushes(db, msgs), { now: new Date() }).catch((e) => ({ error: e?.message || 'campaigns_failed' }));
 
   let newsletterAutomation, profileAutomation, photoFaceAutomation, photoWrongAutomation, automation, viewsAutomation, draftsAutomation, paidAutomation, noListingAutomation, heldAutomation, savesAutomation, payFollowAutomation, templates;
   try {
@@ -78,7 +97,7 @@ async function handle(req) {
     templates = await db.select('email_templates', 'select=*');
   } catch (e) {
     // Migration 005 not applied on this country's DB yet.
-    return NextResponse.json({ ok: true, pending: true, pushes, detail: e?.message });
+    return NextResponse.json({ ok: true, pending: true, pushes, buyerPushes, pushCampaigns, pushReceipts, detail: e?.message });
   }
 
   const site = siteUrl();
@@ -102,7 +121,7 @@ async function handle(req) {
       price: `US$${promoUsd('home')}`,
       emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
     });
-    if (result.gifted || result.done || result.converted) revalidateTag('listings');
+    if (result.gifted || result.done || result.converted || result.badged) revalidateTag('listings');
 
     // Listing getting views (needs migration 006 + PostHog read access).
     let views = { skippedReason: 'not_set_up' };
@@ -190,6 +209,16 @@ async function handle(req) {
         db, automation: profileAutomation, templates, now: new Date(), deliver: sendRenderedEmail, frame, siteUrl: site,
         countryName: COUNTRY.name, emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
       }).catch((e) => ({ error: e?.message || 'profile_failed' }));
+    // "Complete your profile → +1 free listing": every N hours until the profile is complete, then a
+    // free-listing credit + confirmation (lib/automations/profileBonus.js). Row 'profile_bonus'.
+    const [profileBonusRow] = await db.select('automations', `id=eq.${PROFILE_BONUS_ID}&limit=1`).catch(() => []);
+    const profileBonus = !profileBonusRow
+      ? { skippedReason: 'not_set_up' }
+      : await runProfileBonus({
+        db, automation: profileBonusRow, templates, now: new Date(), deliver: sendRenderedEmail, frame, siteUrl: site,
+        countryCode: COUNTRY.code, emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
+        formatDate: (s) => { try { return new Date(s).toLocaleDateString(COUNTRY.locale, { day: 'numeric', month: 'long' }); } catch { return String(s).slice(0, 10); } },
+      }).catch((e) => ({ error: e?.message || 'profile_bonus_failed' }));
     // "Show your face": the approved profile photo is a logo / text / something else → emails
     // until it is a real photo of the person (lib/automations/photoFace.js). Photos not checked
     // yet are checked first (lib/profilePhotoKindScan.js). Row created by the admin's Automations page.
@@ -235,7 +264,7 @@ async function handle(req) {
     // verified members, up to N times (0 = no limit); test / team accounts never. Row
     // 'share_feature_promo' (admin → Automations); off until switched on.
     const shareFeature = await runShareFeatureCron({ frame }).catch((e) => ({ error: e?.message || 'share_feature_failed' }));
-    return NextResponse.json({ ok: true, quietHours: frame.quiet, ...result, views, drafts, duplicates, paid, noListing, held, payFollow, saves, deletedAsk, referrals, referralPromo, profile, photoFace, newsletter, shareNudge, shareReward, shareFeature, pushes, at: new Date().toISOString() });
+    return NextResponse.json({ ok: true, quietHours: frame.quiet, ...result, views, drafts, duplicates, paid, noListing, held, payFollow, saves, deletedAsk, referrals, referralPromo, profile, profileBonus, photoFace, newsletter, shareNudge, shareReward, shareFeature, pushes, buyerPushes, pushCampaigns, pushReceipts, at: new Date().toISOString() });
   } catch (e) {
     return NextResponse.json({ error: 'automation_failed', detail: e?.message }, { status: 500 });
   }

@@ -9,6 +9,18 @@ import { COUNTRY } from '@/lib/country';
 import { NO_PHOTO_OG_URL, NO_PHOTO_ALT } from '@/lib/noPhoto';
 import { imageUrls, imageVersion } from '@/lib/shareKit';
 import { listingExtras } from '@/lib/devpack/data';
+import { getActiveAds } from '@/lib/ads/data';
+import { adsForListing, COUNTRY_TZ } from '@/lib/ads/core';
+
+// The property-page ads, picked on the server (same rules + rotation as /api/ads) so the card is in
+// the HTML: the advertiser's website button is a normal followed link. null → the card fetches them.
+async function serverAds(l) {
+  try {
+    const { ads } = await getActiveAds();
+    const listing = { id: String(l.id ?? ''), city: l.city || '', barrio: l.neighborhood || '', province: l.province || '', address: l.address || '', latitude: l.lat ?? null, longitude: l.lng ?? null };
+    return adsForListing(ads, listing, { now: Date.now(), tz: COUNTRY_TZ[COUNTRY.code] || COUNTRY_TZ.py });
+  } catch { return null; }
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +54,7 @@ export default async function PropiedadPage({ params }) {
   if (params.slug !== l.id) permanentRedirect(`/propiedad/${l.id}`);
 
   const url = `${SITE}/propiedad/${l.id}`;
+  const ads = await serverAds(l);
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'RealEstateListing',
     name: listingTitle(l), description: l.description || listingTitle(l), url,
@@ -86,7 +99,7 @@ export default async function PropiedadPage({ params }) {
       <PropertyViewTracker property={trackProps} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
-      <PropertyDetailView l={l} url={url} devpack={devpack} />
+      <PropertyDetailView l={l} url={url} devpack={devpack} ads={ads} />
     </>
   );
 }

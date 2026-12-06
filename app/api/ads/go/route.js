@@ -20,7 +20,7 @@ export async function GET(req) {
   const sp = req.nextUrl.searchParams;
   const id = String(sp.get('ad') || '').slice(0, 80);
   const wantWa = sp.get('to') === 'wa';
-  const placement = PLACEMENTS.includes(sp.get('p')) ? sp.get('p') : 'sidebar';
+  const placement = [...PLACEMENTS, 'app'].includes(sp.get('p')) ? sp.get('p') : 'sidebar';   // app = the mobile app's card
   let ad = (await getActiveAds()).ads.find((a) => String(a.id) === id);
   if (!ad && id) ad = (await getActiveAds({ fresh: true })).ads.find((a) => String(a.id) === id);   // just created
   if (!ad) return go(req, '/');

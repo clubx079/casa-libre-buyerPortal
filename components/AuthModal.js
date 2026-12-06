@@ -99,6 +99,7 @@ export default function AuthModal({ onAuthed, onClose, next = null }) {
   const [step, setStep] = useState('role'); // role | email | code | type
   const [userType, setUserType] = useState(null);       // picked on the first screen (required)
   const [pendingUser, setPendingUser] = useState(null); // signed up, being asked buyer/seller
+  const [typeWhere, setTypeWhere] = useState('after_signup'); // after_signup | after_login (analytics + source)
   const tt = TYPE_DICT[lang] || TYPE_DICT.es;
   const [method, setMethod] = useState(WHATSAPP_LOGIN ? 'whatsapp' : 'email'); // email | whatsapp — WhatsApp first when it's on
   const [waSentAt, setWaSentAt] = useState(0);   // when the WhatsApp code went out (WaDeliveryNote)
@@ -210,8 +211,9 @@ export default function AuthModal({ onAuthed, onClose, next = null }) {
       if (j.mode === 'signup') track('user_signed_up', { method: m });   // value agreed with the ads agency
       else track('user_logged_in', { method: m });
       if (userType) track('user_type_chosen', { type: userType, where: 'login_screen' });
-      // New account, no pick on the first screen → ask before closing.
-      if (j.mode === 'signup' && !userType && j.user?.ask_user_type) { setPendingUser(j.user); setErr(''); setStep('type'); return; }
+      // New account, no pick on the first screen → ask before closing. Signing in to an account
+      // we don't know as buyer or seller (type_unknown, any age — owner 2026-12-05) → ask too.
+      if (!userType && (j.mode === 'signup' ? j.user?.ask_user_type : j.user?.type_unknown)) { setPendingUser(j.user); setTypeWhere(j.mode === 'signup' ? 'after_signup' : 'after_login'); setErr(''); setStep('type'); return; }
       savePick(null);
       onAuthed(j.user);
     } catch { setErr(t.errGeneric); } finally { setBusy(false); }
@@ -219,11 +221,11 @@ export default function AuthModal({ onAuthed, onClose, next = null }) {
 
   const chooseType = async (v) => {
     setBusy(true);
-    await postUserType(v, 'signup_choice');
-    track('user_type_chosen', { type: v, where: 'after_signup' });
+    await postUserType(v, typeWhere === 'after_login' ? 'login_choice' : 'signup_choice');
+    track('user_type_chosen', { type: v, where: typeWhere });
     setBusy(false);
     savePick(null);
-    onAuthed({ ...pendingUser, user_type: v, ask_user_type: false });
+    onAuthed({ ...pendingUser, user_type: v, ask_user_type: false, type_unknown: false });
   };
 
   const resend = async () => {

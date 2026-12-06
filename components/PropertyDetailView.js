@@ -89,7 +89,7 @@ const fmtDate = (v, lang) => {
   } catch { return null; }
 };
 
-export default function PropertyDetailView({ l, url, devpack = null }) {
+export default function PropertyDetailView({ l, url, devpack = null, ads }) {
   const [lang, setLang] = useLang();
   const { openSell } = useSellFlow();
   const [box, setBox] = useState(-1); // lightbox image index; -1 closed
@@ -316,8 +316,6 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
         ))}
       </section>
 
-      {/* ── AD (admin → Ads; phones / narrow screens: under the photos; desktop shows it under the contact card) ── */}
-      <SponsoredAd placement="mobile" listing={adListing} listingRef={listingRef} lang={lang} wrapClassName="hidden max-[920px]:block px-5 md:px-9 pt-4 max-w-[1180px] mx-auto" />
 
       {/* ── LAYOUT ── */}
       <div className="grid gap-9 items-start px-5 md:px-9 pt-7 pb-28 max-w-[1180px] mx-auto [grid-template-columns:minmax(0,1fr)_360px] max-[920px]:grid-cols-1">
@@ -364,6 +362,10 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
           {l.zoning && <div className="mb-6 max-w-[62ch]"><ZoningBadge zoning={l.zoning} lang={lang} /></div>}
 
           <NearbyProjects nearby={devpack?.nearby} lang={lang} />
+
+          {/* ── AD (admin → Ads) — phones / narrow screens: under the property details (price, specs,
+              zoning), before the description — same place as the app. Desktop shows it under the contact card. ── */}
+          <SponsoredAd placement="mobile" initial={ads ? ads.mobile ?? null : undefined} listing={adListing} listingRef={listingRef} lang={lang} wrapClassName="hidden max-[920px]:block mb-6" />
 
           {paras.length > 0 && (
             <>
@@ -412,7 +414,7 @@ export default function PropertyDetailView({ l, url, devpack = null }) {
             <Link href="/empresas" className="font-mono text-[11.5px] text-ink/55 hover:text-ink/80 underline underline-offset-2 decoration-ink/25">{t.bizLink}</Link>
           </div>
           {/* Ad (admin → Ads) — desktop only, under the report / sell / company links */}
-          <SponsoredAd placement="sidebar" listing={adListing} listingRef={listingRef} lang={lang} className="mt-5 max-[920px]:hidden" />
+          <SponsoredAd placement="sidebar" initial={ads ? ads.sidebar ?? null : undefined} listing={adListing} listingRef={listingRef} lang={lang} className="mt-5 max-[920px]:hidden" />
         </div>
       </div>
 

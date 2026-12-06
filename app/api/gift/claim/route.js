@@ -10,7 +10,9 @@ import { verifyRenewToken } from '@/lib/promoToken';
 import { getSession, setSessionCookie } from '@/lib/auth';
 import * as db from '@/lib/db';
 import { grantPromotion } from '@/lib/billing';
-import { claimGift } from '@/lib/automations/firstListing';
+import { claimGift, sendSelectedConfirmation } from '@/lib/automations/firstListing';
+import { sendRenderedEmail, templateFrame, siteUrl } from '@/lib/email';
+import { COUNTRY } from '@/lib/country';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,8 +39,18 @@ export async function GET(req) {
     r = { ok: false, reason: 'error' };
   }
   if (r.ok && !r.already) { try { revalidateTag('listings'); } catch { /* best-effort */ } }
+  // The selected offer (badge + free listing): the confirmation email, now (a reply to their click,
+  // so not held for the night). Once per run (email_log dedupe).
+  if (r.ok && r.selected && !r.already) {
+    await sendSelectedConfirmation({
+      db, result: r, userId: user.id, deliver: sendRenderedEmail, frame: templateFrame(), siteUrl: siteUrl(),
+      formatDate: (s) => { try { return new Date(s).toLocaleDateString(COUNTRY.locale, { day: 'numeric', month: 'long' }); } catch { return String(s).slice(0, 10); } },
+      emailOverride: process.env.AUTOMATION_EMAIL_OVERRIDE || '',
+    }).catch((e) => console.error('[gift/claim] confirmation', e?.message || e));
+  }
 
   const session = getSession();
   if (!session || String(session.uid) !== String(user.id)) setSessionCookie(user);
+  if (r.ok && r.selected) return back(r.propertyId ? `gift=claimed&p=${encodeURIComponent(r.propertyId)}` : 'gift=selected');
   return back(r.ok ? `gift=claimed&p=${encodeURIComponent(claim.pid)}` : `gift=${encodeURIComponent(r.reason)}`);
 }

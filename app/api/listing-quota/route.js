@@ -23,7 +23,7 @@ export async function GET(req) {
   const q = await listingQuota(db, { uid: session.uid, signals, phone: sp.get('phone'), phonePrefix: COUNTRY.phonePrefix, countryCode: COUNTRY.code });
   const [lp, le] = q.enabled ? await Promise.all([localPrice(q.priceCents), localPrice(q.extendCents)]) : [null, null];
   return NextResponse.json({
-    enabled: q.enabled, paymentRequired: q.paymentRequired, freePerMonth: q.freePerMonth, freeUsed: q.freeUsed, freeLeft: q.freeLeft,
+    enabled: q.enabled, paymentRequired: q.paymentRequired, freePerMonth: q.freePerMonth, freeUsed: q.freeUsed, freeLeft: q.freeLeft, credits: q.credits || 0, creditUntil: q.creditUntil || null,
     price: usd(q.priceCents), priceCents: q.priceCents, listPrice: usd(q.listCents), discountPct: q.discountPct, days: q.days,
     extendPrice: usd(q.extendCents), extendDays: q.extendDays, local: { price: lp, extend: le },
   });
