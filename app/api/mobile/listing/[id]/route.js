@@ -24,7 +24,9 @@ export async function GET(req, { params }) {
     const l = await getListing(params.id);
     // The app doesn't show "Contact seller for …" yet (lib/unverified.js): listings with a
     // field we couldn't verify stay website-only for now.
-    if (!l || l.unverified) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: CORS });
+    // v=2 (app OTA 2026-12-06) shows those fields as "Contact seller for …"; older builds still can't.
+    const v2 = new URL(req.url).searchParams.get('v') === '2';
+    if (!l || (l.unverified && !v2)) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: CORS });
     // The seller's approved photo and "Perfil profesional" (name, title, company, website), only for
     // listings a seller published, exactly as the website's property page shows them.
     // the no-photo placeholder as an absolute URL the app can load (lib/noPhoto.js)

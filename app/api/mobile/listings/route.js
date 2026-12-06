@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { withAbsolutePlaceholder } from '@/lib/noPhoto';
 import { publicOrigin } from '@/lib/publicOrigin';
-import { getListings, getMobileSlimListings } from '@/lib/listings';
+import { getListings, getMobileSlimListings, getMobileSlimListingsV2 } from '@/lib/listings';
 import { attachSellerPhotos } from '@/lib/sellerPhotos';
 
 export const runtime = 'nodejs';
@@ -29,7 +29,9 @@ export async function GET(req) {
     // Slim feed (map-first app): the whole catalog, but ONLY card/map fields + cover
     // url — no phone/contact/description/image array. Cached 5 min server-side.
     if (url.searchParams.get('slim') === '1') {
-      const { rate, totalCount, listings } = await getMobileSlimListings(mode0);
+      // v=2 (app OTA 2026-12-06): the website's whole set, land + "Contact seller for price" included
+      const v2 = url.searchParams.get('v') === '2';
+      const { rate, totalCount, listings } = await (v2 ? getMobileSlimListingsV2 : getMobileSlimListings)(mode0);
       // seller_photo (the seller's approved profile photo) is attached after the cache, as on the website
       const withPhotos = await attachSellerPhotos(listings);
       const origin = publicOrigin(req);   // the no-photo placeholder as an absolute URL (lib/noPhoto.js)
