@@ -50,48 +50,54 @@ test('upgrade, monthly: half the month left → pay half the price difference', 
   assert.equal(p.daysLeft, 16);
 });
 
-test('upgrade, 6-month prepay term: the term discount carries over, the unused part of the month is credited', () => {
-  const s = sub({ term_months: 6, commitment_end: '2027-06-01T00:00:00.000Z' });
-  const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: HALF });
+// A 6 / 12-month term is paid up front (Roland: "charged up front"), so its paid period is the whole term.
+const SIX_END = '2027-06-01T00:00:00.000Z';            // Dec 1 → Jun 1 = 182 days
+const SIX_HALF = Date.parse('2027-03-02T00:00:00.000Z'); // 91 days in = exactly half left
+
+test('upgrade, 6-month term paid up front: the unused part of the paid 6 months is credited', () => {
+  const s = sub({ term_months: 6, current_period_end: SIX_END, commitment_end: SIX_END });
+  const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: SIX_HALF });
+  assert.equal(p.fraction, 0.5);
+  assert.equal(p.billingMonths, 6);
   assert.equal(p.oldMonthly, 134.1);   // 149 − 10 %
   assert.equal(p.newMonthly, 359.1);   // 399 − 10 %
-  assert.equal(p.credit, 67.05);
-  assert.equal(p.charge, 179.55);
-  assert.equal(p.due, 112.5);
-  assert.equal(p.nextCharge, 359.1);
+  assert.equal(p.oldPeriod, 804.6);    // 6 × 134.10 paid up front
+  assert.equal(p.newPeriod, 2154.6);   // 6 × 359.10
+  assert.equal(p.credit, 402.3);
+  assert.equal(p.charge, 1077.3);
+  assert.equal(p.due, 675);
+  assert.equal(p.nextCharge, 2154.6);  // next renewal: the next 6 months on Destacado
   // Destacado's 3-month minimum ends before the 6-month term: the term commitment stays
-  assert.equal(p.commitmentEnd, '2027-06-01T00:00:00.000Z');
+  assert.equal(p.commitmentEnd, SIX_END);
 });
 
-test('upgrade, 12-month prepay at the very start of a period = the whole month difference', () => {
-  const s = sub({ term_months: 12, commitment_end: '2027-12-01T00:00:00.000Z' });
+test('upgrade, 12-month term at the very start of the period = the whole year difference', () => {
+  const s = sub({ term_months: 12, current_period_end: '2027-12-01T00:00:00.000Z', commitment_end: '2027-12-01T00:00:00.000Z' });
   const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: Date.parse(START) });
   assert.equal(p.fraction, 1);
-  assert.equal(p.due, Math.round((339.15 - 126.65) * 100) / 100);   // 399 × .85 − 149 × .85
+  assert.equal(p.due, 2550);           // 12 × (339.15 − 126.65)
+  assert.equal(p.nextCharge, 4069.8);  // 12 × 339.15
 });
 
-test('upgrade with FUNDADOR: discounted months carry over, compared month for month', () => {
-  // started Nov 1 with FUNDADOR (3 months at 50 %), December is month 2
-  const s = sub({ term_months: 6, coupon_code: 'FUNDADOR', current_period_start: START, commitment_end: '2027-05-01T00:00:00.000Z' });
-  s.quote.startedAt = '2026-11-01T00:00:00.000Z';
-  assert.equal(monthNumber(s, HALF), 2);
-  assert.equal(foundingMonthsLeft(s, cfg.founding, HALF), 1);   // January is the last FUNDADOR month
-  const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: HALF });
-  assert.equal(p.oldMonthly, 74.5);     // Proyecto at 50 %
-  assert.equal(p.newMonthly, 199.5);    // Destacado at 50 %
-  assert.equal(p.due, 62.5);
-  assert.equal(p.nextCharge, 199.5);    // month 3 still FUNDADOR
-  assert.equal(p.foundingMonthsLeft, 1);
-  const c = foundingCouponFor(P('destacado'), termByMonths(cfg, 6), s, cfg.founding, HALF);
-  assert.deepEqual(c, { code: 'FUNDADOR', offCents: 35910 - 19950, months: 1 });
+test('upgrade with FUNDADOR: the paid 6 months (3 discounted + 3 term price) are compared plan for plan', () => {
+  const s = sub({ term_months: 6, coupon_code: 'FUNDADOR', current_period_end: SIX_END, commitment_end: SIX_END });
+  assert.equal(monthNumber(s, SIX_HALF), 1);   // the first paid period starts at month 1
+  assert.equal(foundingMonthsLeft(s, cfg.founding, SIX_HALF), 0);   // all 3 FUNDADOR months were in this payment
+  const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: SIX_HALF });
+  assert.equal(p.oldPeriod, 625.8);    // 3 × 74.50 + 3 × 134.10
+  assert.equal(p.newPeriod, 1675.8);   // 3 × 199.50 + 3 × 359.10
+  assert.equal(p.due, 525);            // half of the difference
+  assert.equal(p.nextCharge, 2154.6);  // after the first 6 months: the term price, no coupon
+  assert.equal(p.foundingMonthsLeft, 0);
+  assert.equal(foundingCouponFor(P('destacado'), termByMonths(cfg, 6), s, cfg.founding, SIX_HALF), null);
   // the stored quote of the new plan keeps the start (month numbering) and the coupon
   assert.equal(p.quote.plan.code, 'destacado');
-  assert.equal(p.quote.startedAt, '2026-11-01T00:00:00.000Z');
+  assert.equal(p.quote.startedAt, START);
   assert.equal(p.quote.coupon.code, 'FUNDADOR');
-  // after the 3 months: no coupon left
-  const later = { ...s, current_period_start: '2027-02-01T00:00:00.000Z', current_period_end: '2027-03-01T00:00:00.000Z' };
+  // the second period starts at month 7
+  const later = { ...s, current_period_start: SIX_END, current_period_end: '2027-12-01T00:00:00.000Z' };
+  assert.equal(monthNumber(later), 7);
   assert.equal(foundingMonthsLeft(later, cfg.founding), 0);
-  assert.equal(foundingCouponFor(P('destacado'), termByMonths(cfg, 6), later, cfg.founding), null);
 });
 
 test('upgrade: under US$0.50 nothing is charged; refused while ending, unpaid, or to a coming-soon plan', () => {

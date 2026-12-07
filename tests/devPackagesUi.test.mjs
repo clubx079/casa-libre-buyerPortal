@@ -15,18 +15,28 @@ test('Destacado monthly with FUNDADOR is invalid (needs 6 months)', () => {
   assert.equal(q.error, 'needsTerm');
 });
 
-test('Destacado 6 months with FUNDADOR: first month US$199.50', () => {
+test('Destacado 6 months with FUNDADOR: charged up front, 3 x 199.50 + 3 x 359.10 today (Roland)', () => {
   const q = quote(plan('destacado'), term(6), 'FUNDADOR', FOUNDING);
   assert.equal(q.valid, true);
-  assert.equal(q.today, 199.5);
+  assert.equal(q.upfront, true);
+  assert.equal(q.billingMonths, 6);
+  assert.equal(q.today, 1675.8);
+  assert.equal(q.periodPrice, 2154.6);   // every 6 months after that: 6 x 359.10
   assert.deepEqual(q.schedule.map((r) => r.amount), [199.5, 199.5, 199.5, 359.1, 359.1, 359.1]);
   assert.equal(q.total, 1675.8);
   assert.equal(scheduleRanges(q.schedule).length, 2);
 });
 
-test('no coupon: term discount applies every month; minimum term respected', () => {
-  assert.equal(quote(plan('destacado'), term(12), '', FOUNDING).today, 339.15);
-  assert.equal(quote(plan('destacado'), term(1), '', FOUNDING).schedule.length, 3);
+test('no coupon: a 6 / 12-month term is charged up front at the term price; monthly = one month', () => {
+  const y = quote(plan('destacado'), term(12), '', FOUNDING);
+  assert.equal(y.termPrice, 339.15);
+  assert.equal(y.today, 4069.8);          // 12 x 339.15, up front
+  assert.equal(y.periodPrice, 4069.8);    // renews every 12 months
+  assert.equal(quote(plan('destacado'), term(6), '', FOUNDING).today, 2154.6);
+  const m = quote(plan('destacado'), term(1), '', FOUNDING);
+  assert.equal(m.schedule.length, 3);     // 3-month minimum, billed month by month
+  assert.equal(m.today, 399);
+  assert.equal(m.upfront, false);
   assert.equal(quote(plan('proyecto'), term(1), '', FOUNDING).today, 149);
   assert.equal(quote(plan('lanzamiento'), term(6), '', FOUNDING).error, 'unavailable');
   assert.equal(quote(plan('destacado'), term(6), 'XYZ', FOUNDING).error, 'unknown');

@@ -1,5 +1,5 @@
 // Plan & payment. GET ?plan=&months=&coupon= → the quote (admin prices, FUNDADOR spots counted).
-// POST { plan, months, coupon, method: 'card'|'bank', zone, zoneCity, card: 'saved'|'new' }
+// POST { plan, months, coupon, zone, zoneCity, card: 'saved'|'new' } (card only)
 //   card + saved card → charged now: { paid } | { requiresAction, clientSecret } (3-D Secure) |
 //     { declined, clientSecret } (finish with another card); card 'new' → { clientSecret, amountDue }
 //   for the Stripe card form; bank → the team sends a US$ invoice.

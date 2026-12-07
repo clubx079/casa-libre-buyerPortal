@@ -20,25 +20,28 @@ test('config: missing row = off; hidden only for allow_emails', () => {
   assert.equal(canSee(cfg, null), true);
 });
 
-test('prices from the config: Destacado 6 months + FUNDADOR = 199.50 today, then 359.10 x3', () => {
+test('prices from the config: Destacado 6 months + FUNDADOR = 1675.80 up front (3 x 199.50 + 3 x 359.10)', () => {
   const f = { ...cfg.founding, used: 0 };
   const q = quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 6), 'fundador', f);
   assert.equal(q.valid, true);
-  assert.equal(q.today, 199.5);
+  assert.equal(q.today, 1675.8);
+  assert.equal(q.periodPrice, 2154.6);
   assert.deepEqual(q.schedule.map((r) => r.amount), [199.5, 199.5, 199.5, 359.1, 359.1, 359.1]);
   assert.equal(amountForMonth(q, 1), 199.5);
   assert.equal(amountForMonth(q, 4), 359.1);
   assert.equal(amountForMonth(q, 9), 359.1);   // after the commitment the term price carries on
   assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 1), 'FUNDADOR', f).error, 'needsTerm');
   assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 6), 'FUNDADOR', { ...f, used: 10 }).error, 'soldOut');
-  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).today, 126.65);
+  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).termPrice, 126.65);
+  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).today, 1519.8);   // 12 x 126.65 up front
 });
 
 test('admin-edited prices flow through (no release needed)', () => {
   const c = normalizeConfig({ mode: 'on', plans: [{ code: 'destacado', priceUsd: 450, minMonths: 3, maxProjects: 4 }], prepay: [{ months: 6, pct: 20 }], founding: { code: 'socio', pct: 40 } });
   const q = quote(planByCode(c, 'destacado'), termByMonths(c, 6), 'SOCIO', { ...c.founding, used: 0 });
-  assert.equal(q.today, 270);
+  assert.equal(q.schedule[0].amount, 270);
   assert.equal(q.schedule[3].amount, 360);
+  assert.equal(q.today, 1890);   // 3 x 270 + 3 x 360, up front
   assert.equal(planByCode(c, 'destacado').maxProjects, 4);
   assert.equal(planByCode(c, 'destacado').logoPin, true);   // defaults kept for fields not edited
 });
@@ -85,7 +88,7 @@ test('paid periods + minimum commitment + cancel at period end', () => {
   assert.ok(p.updated_at);   // default now works
   const renewal = paidPatch({ ...sub, ...p }, { periodStart: '2027-01-02T00:00:00Z' });
   assert.equal(renewal.commitment_end, undefined);   // the commitment counts from the first payment only
-  assert.equal(renewal.current_period_end, '2027-02-02T00:00:00.000Z');
+  assert.equal(renewal.current_period_end, '2027-07-02T00:00:00.000Z');   // a 6-month term is paid 6 months at a time
   const active = { ...sub, ...p };
   assert.deepEqual(canCancel(active, Date.parse('2027-03-01T00:00:00Z')), { ok: false, error: 'min_term', until: '2027-06-02T00:00:00.000Z' });
   assert.equal(canCancel(active, Date.parse('2027-06-02T00:00:01Z')).ok, true);

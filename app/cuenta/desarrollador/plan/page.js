@@ -1,8 +1,9 @@
 'use client';
 // /cuenta/desarrollador/plan — the Plan tab.
-//  • No plan yet (Roland's order: approved → choose a plan and pay → projects): plans, term, FUNDADOR
-//    coupon, order summary in US$, and payment: the account's saved card first ("Visa ending 4242",
-//    3-D Secure confirmed in the card form), "Use another card", or a bank-transfer invoice.
+//  • No plan yet (Roland's order: approved → choose a plan and pay → projects): a step-by-step
+//    checkout (plan → term → sponsored zone → coupon → payment) with the order summary beside it.
+//    Card only: the saved card first ("Visa ending 4242", 3-D Secure in the card form) or another
+//    card. A 6 / 12-month term is charged up front for the whole term (Roland's directive).
 //    Prices / terms / coupon from the admin config; maths = lib/devPricing.js quote (the server
 //    recomputes the same quote and refuses anything else).
 //  • A plan: current plan, renewal date, minimum-term end, change plan (upgrade now with the prorated
@@ -18,6 +19,7 @@ import { quote, scheduleRanges, usd } from '@/lib/devPricing';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, Modal, useDeveloper, api, ERR, fmtDate } from '@/components/developer/DevUi';
 import DevCardPayment from '@/components/developer/DevCardPayment';
 import LoadingDots from '@/components/LoadingDots';
+import AddressAutocomplete from '@/components/AddressAutocomplete';
 
 const PAID = ['active', 'past_due', 'canceling'];
 const termLabel = (lang, p) => (p.months === 1 ? tr(lang, 'Mensual', 'Monthly', 'Mensal') : tr(lang, `${p.months} meses`, `${p.months} months`, `${p.months} meses`));
@@ -53,8 +55,8 @@ export default function PlanPage() {
   return <Checkout lang={lang} data={data} savedCard={opts?.card || null} onDone={refresh} />;
 }
 
-// ── payment choice (saved card / another card / bank) ─────────────────────────────────────
-function PayChoice({ lang, savedCard, method, setMethod, cardChoice, setCardChoice, allowBank = true, disabled }) {
+// ── payment choice (saved card / another card). Card only: no bank-transfer invoice. ─────
+function PayChoice({ lang, savedCard, cardChoice, setCardChoice, disabled }) {
   const row = (key, on, onClick, text, sub) => (
     <label key={key} className={`flex items-center gap-3 rounded-input border px-3.5 py-3 cursor-pointer text-[14px] ${on ? 'border-ink' : 'border-ink/20'}`}>
       <input type="radio" disabled={disabled} checked={on} onChange={onClick} className="accent-[#111]" />
@@ -63,19 +65,25 @@ function PayChoice({ lang, savedCard, method, setMethod, cardChoice, setCardChoi
   );
   return (
     <div className="grid gap-2">
-      {savedCard && row('saved', method === 'card' && cardChoice === 'saved', () => { setMethod('card'); setCardChoice('saved'); },
+      {savedCard && row('saved', cardChoice === 'saved', () => setCardChoice('saved'),
         tr(lang, `${savedCard.label || 'Tarjeta'} (terminada en ${savedCard.last4})`, `${savedCard.label || 'Card'} (ending ${savedCard.last4})`, `${savedCard.label || 'Cartão'} (final ${savedCard.last4})`),
         tr(lang, 'Tu tarjeta guardada', 'Your saved card', 'Seu cartão salvo'))}
-      {row('new', method === 'card' && (cardChoice === 'new' || !savedCard), () => { setMethod('card'); setCardChoice('new'); },
+      {row('new', cardChoice === 'new' || !savedCard, () => setCardChoice('new'),
         savedCard ? tr(lang, 'Usar otra tarjeta', 'Use another card', 'Usar outro cartão') : tr(lang, 'Tarjeta de crédito o débito', 'Credit or debit card', 'Cartão de crédito ou débito'),
         savedCard ? tr(lang, 'Pasa a ser tu tarjeta guardada', 'It becomes your saved card', 'Passa a ser seu cartão salvo') : tr(lang, 'Queda guardada en tu cuenta para los próximos cobros', 'It is saved to your account for the next charges', 'Fica salvo na sua conta para as próximas cobranças'))}
-      {allowBank && row('bank', method === 'bank', () => setMethod('bank'), tr(lang, 'Pedir factura para transferencia bancaria', 'Request an invoice for bank transfer', 'Pedir fatura para transferência bancária'))}
-      {allowBank && method === 'bank' && <p className="text-[13px] text-ink/60">{tr(lang, 'Te enviamos una factura en US$ a tu email con los datos bancarios. El plan se activa cuando se acredita la transferencia.', 'We email you a US$ invoice with the bank details. The plan turns on when the transfer clears.', 'Enviamos uma fatura em US$ para seu e-mail com os dados bancários. O plano é ativado quando a transferência for creditada.')}</p>}
     </div>
   );
 }
 
-// ── no plan yet: checkout ─────────────────────────────────────────────────────────────────
+// "/mes" for a monthly plan, " cada 6 meses" for a term paid up front.
+const perPeriod = (lang, n) => (Number(n) > 1
+  ? tr(lang, ` cada ${n} meses`, ` every ${n} months`, ` a cada ${n} meses`)
+  : `/${tr(lang, 'mes', 'mo', 'mês')}`);
+
+// ── no plan yet: checkout, one step at a time ─────────────────────────────────────────────
+// 1 Plan → 2 Term → 3 Sponsored zone (plans with a zone only) → 4 Coupon → 5 Payment.
+// The summary on the side follows every choice; "You pay today" is the real first charge
+// (a 6 / 12-month term is charged up front: Roland's directive).
 function Checkout({ lang, data, savedCard, onDone }) {
   const PLANS = data.config.plans.filter((p) => p.active || p.comingSoon);
   const PREPAY = data.config.prepay;
@@ -86,35 +94,61 @@ function Checkout({ lang, data, savedCard, onDone }) {
   const [months, setMonths] = useState(pending?.term_months || 6);
   const [couponText, setCouponText] = useState(pending?.coupon_code || '');
   const [coupon, setCoupon] = useState(pending?.coupon_code || '');
-  const [method, setMethod] = useState('card');
   const [cardChoice, setCardChoice] = useState('saved');
   const [zone, setZone] = useState(pending?.zone || '');
-  const [zoneCity, setZoneCity] = useState(pending?.zone_city || COUNTRY.cities?.[0]?.name || '');
+  const [zoneCity, setZoneCity] = useState(pending?.zone_city || '');
+  const [step, setStep] = useState(pending ? 'pay' : 'plan');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [pay, setPay] = useState(null);      // { mode: 'form'|'action', clientSecret, amount, card }
-  const [done, setDone] = useState(null);    // 'card' | 'bank'
+  const [done, setDone] = useState(false);
 
   const plan = PLANS.find((p) => p.code === planCode) || PLANS[0];
   const prepay = PREPAY.find((p) => p.months === months) || PREPAY[0];
-  const q = quote(plan, prepay, coupon, FOUNDING.active ? FOUNDING : null);
+  const founding = FOUNDING.active ? FOUNDING : null;
+  const q = quote(plan, prepay, coupon, founding);
   const country = COUNTRY.name;
   const useSaved = !!savedCard && cardChoice === 'saved';
-  const couponErr = q.error === 'needsTerm' ? tr(lang, `El cupón ${FOUNDING.code} necesita un plazo de ${FOUNDING.minTerm} meses o más. Elegí 6 o 12 meses.`, `Coupon ${FOUNDING.code} needs a term of ${FOUNDING.minTerm} months or more. Pick 6 or 12 months.`, `O cupom ${FOUNDING.code} exige um prazo de ${FOUNDING.minTerm} meses ou mais. Escolha 6 ou 12 meses.`)
-    : q.error === 'unknown' ? tr(lang, 'Ese cupón no existe.', "That coupon doesn't exist.", 'Esse cupom não existe.')
-      : q.error === 'soldOut' ? tr(lang, `Ya no quedan lugares de Fundador en ${country}.`, `No Founding spots left in ${country}.`, `Não há mais vagas de Fundador em ${country}.`) : '';
+  const errFor = (e) => (e === 'needsTerm' ? tr(lang, `El cupón ${FOUNDING.code} necesita un plazo de ${FOUNDING.minTerm} meses o más. Elegí 6 o 12 meses.`, `Coupon ${FOUNDING.code} needs a term of ${FOUNDING.minTerm} months or more. Pick 6 or 12 months.`, `O cupom ${FOUNDING.code} exige um prazo de ${FOUNDING.minTerm} meses ou mais. Escolha 6 ou 12 meses.`)
+    : e === 'unknown' ? tr(lang, 'Ese cupón no existe.', "That coupon doesn't exist.", 'Esse cupom não existe.')
+      : e === 'soldOut' ? tr(lang, `Ya no quedan lugares de Fundador en ${country}.`, `No Founding spots left in ${country}.`, `Não há mais vagas de Fundador em ${country}.`) : '');
+  const couponErr = coupon ? errFor(q.error) : '';
+  const soon = (p) => p.comingSoon || !p.active;
+
+  const STEPS = [
+    { key: 'plan', label: tr(lang, 'Plan', 'Plan', 'Plano') },
+    { key: 'term', label: tr(lang, 'Plazo', 'Term', 'Prazo') },
+    ...(plan.zones > 0 ? [{ key: 'zone', label: tr(lang, 'Zona', 'Zone', 'Zona') }] : []),
+    { key: 'coupon', label: tr(lang, 'Cupón', 'Coupon', 'Cupom') },
+    { key: 'pay', label: tr(lang, 'Pago', 'Payment', 'Pagamento') },
+  ];
+  const at = Math.max(0, STEPS.findIndex((s) => s.key === step));
+  const go = (i) => { setErr(''); setPay(null); setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, i))].key); };
+  const back = () => go(at - 1);
+
+  // Next: each step checks its own choice before moving on.
+  const next = () => {
+    setErr('');
+    if (step === 'plan' && soon(plan)) return;
+    if (step === 'zone' && !zone) { setErr(tr(lang, 'Buscá tu zona y elegila de la lista.', 'Search for your zone and pick it from the list.', 'Busque sua zona e escolha na lista.')); return; }
+    if (step === 'coupon') {
+      const typed = couponText.trim().toUpperCase();
+      setCoupon(typed);
+      if (typed && !quote(plan, prepay, typed, founding).valid) return;   // the error shows under the field
+    }
+    go(at + 1);
+  };
 
   const start = async () => {
-    if (plan.zones > 0 && !zone.trim()) { setErr(ERR(lang, 'zone_required')); return; }
+    if (plan.zones > 0 && !zone) { setStep('zone'); setErr(ERR(lang, 'zone_required')); return; }
     setBusy(true); setErr('');
-    const r = await api('/api/developer/checkout', { method: 'POST', body: { plan: plan.code, months: prepay.months, coupon, method, zone, zoneCity, card: useSaved ? 'saved' : 'new' } });
+    const r = await api('/api/developer/checkout', { method: 'POST', body: { plan: plan.code, months: prepay.months, coupon, method: 'card', zone, zoneCity, card: useSaved ? 'saved' : 'new' } });
     setBusy(false);
     if (!r.ok) {
-      const m = { soldOut: couponErr || tr(lang, 'Ya no quedan lugares de Fundador.', 'No Founding spots left.', 'Não há mais vagas.'), needsTerm: couponErr, unknown: couponErr, already_used: tr(lang, 'El cupón Fundador ya se usó para esta empresa (mismo RUC).', 'The Founding coupon was already used for this company (same tax ID).', 'O cupom Fundador já foi usado para esta empresa.'), already_subscribed: tr(lang, 'Ya tenés un plan activo.', 'You already have an active plan.', 'Você já tem um plano ativo.') }[r.error];
+      const m = { soldOut: errFor('soldOut'), needsTerm: errFor('needsTerm'), unknown: errFor('unknown'), already_used: tr(lang, 'El cupón Fundador ya se usó para esta empresa (mismo RUC).', 'The Founding coupon was already used for this company (same tax ID).', 'O cupom Fundador já foi usado para esta empresa.'), already_subscribed: tr(lang, 'Ya tenés un plan activo.', 'You already have an active plan.', 'Você já tem um plano ativo.') }[r.error];
       setErr(m || ERR(lang, r.error, r)); return;
     }
-    if (r.method === 'bank') { setDone('bank'); return; }
-    if (r.paid || r.processing) { setDone('card'); return; }
+    if (r.paid || r.processing) { setDone(true); return; }
     if (r.requiresAction) { setPay({ mode: 'action', clientSecret: r.clientSecret, amount: r.amountDue, card: r.card }); return; }
     if (r.declined) setErr(tr(lang, `Tu tarjeta guardada no se pudo cobrar${r.message ? ` (${r.message})` : ''}. Pagá con otra tarjeta.`, `Your saved card could not be charged${r.message ? ` (${r.message})` : ''}. Pay with another card.`, `Não foi possível cobrar seu cartão salvo${r.message ? ` (${r.message})` : ''}. Pague com outro cartão.`));
     setPay({ mode: 'form', clientSecret: r.clientSecret, amount: r.amountDue });
@@ -123,13 +157,13 @@ function Checkout({ lang, data, savedCard, onDone }) {
   if (done) {
     return (
       <div className={`${card} p-6 max-w-lg`}>
-        <Pill tone="ok">{done === 'card' ? tr(lang, 'Pago recibido', 'Payment received', 'Pagamento recebido') : tr(lang, 'Factura pedida', 'Invoice requested', 'Fatura solicitada')}</Pill>
-        <h1 className="mt-3 text-[26px] font-bold tracking-head leading-tight">{done === 'card' ? tr(lang, `Listo, tu plan ${plan.name} está activo`, `Done, your ${plan.name} plan is active`, `Pronto, seu plano ${plan.name} está ativo`) : tr(lang, 'Te enviamos la factura', 'We will send you the invoice', 'Enviaremos a fatura')}</h1>
-        <p className="mt-2 text-[14px] text-ink/60">{done === 'card'
-          ? tr(lang, `Cobramos ${usd(q.today)} hoy. El comprobante está en Pagos.`, `We charged ${usd(q.today)} today. The receipt is in Payments.`, `Cobramos ${usd(q.today)} hoje. O comprovante está em Pagamentos.`)
-          : tr(lang, `El equipo te envía por email una factura de ${usd(q.today)} en US$ para pagar por transferencia. El plan se activa cuando se acredita el pago.`, `The team emails you a ${usd(q.today)} US$ invoice to pay by bank transfer. The plan turns on when the payment clears.`, `A equipe envia por e-mail uma fatura de ${usd(q.today)} em US$ para pagar por transferência. O plano é ativado quando o pagamento for creditado.`)}</p>
+        <Pill tone="ok">{tr(lang, 'Pago recibido', 'Payment received', 'Pagamento recebido')}</Pill>
+        <h1 className="mt-3 text-[26px] font-bold tracking-head leading-tight">{tr(lang, `Listo, tu plan ${plan.name} está activo`, `Done, your ${plan.name} plan is active`, `Pronto, seu plano ${plan.name} está ativo`)}</h1>
+        <p className="mt-2 text-[14px] text-ink/60">{q.upfront
+          ? tr(lang, `Cobramos ${usd(q.today)} hoy por ${q.billingMonths} meses. El comprobante está en Pagos.`, `We charged ${usd(q.today)} today for ${q.billingMonths} months. The receipt is in Payments.`, `Cobramos ${usd(q.today)} hoje por ${q.billingMonths} meses. O comprovante está em Pagamentos.`)
+          : tr(lang, `Cobramos ${usd(q.today)} hoy. El comprobante está en Pagos.`, `We charged ${usd(q.today)} today. The receipt is in Payments.`, `Cobramos ${usd(q.today)} hoje. O comprovante está em Pagamentos.`)}</p>
         <div className="mt-5 flex flex-wrap gap-2">
-          {done === 'card' && <Link href="/cuenta/desarrollador/proyectos/nuevo" className={btnPrimary}>{tr(lang, 'Cargar mi primer proyecto', 'Add my first project', 'Cadastrar meu primeiro projeto')}</Link>}
+          <Link href="/cuenta/desarrollador/proyectos/nuevo" className={btnPrimary}>{tr(lang, 'Cargar mi primer proyecto', 'Add my first project', 'Cadastrar meu primeiro projeto')}</Link>
           <Link href="/cuenta/pagos" className={btnGhost}>{tr(lang, 'Ver mis pagos', 'See my payments', 'Ver meus pagamentos')}</Link>
           <button onClick={onDone} className={btnGhost}>{tr(lang, 'Volver', 'Back', 'Voltar')}</button>
         </div>
@@ -137,123 +171,207 @@ function Checkout({ lang, data, savedCard, onDone }) {
     );
   }
 
+  const nextLabel = step === 'coupon' && !couponText.trim() ? tr(lang, 'Seguir sin cupón', 'Continue without a coupon', 'Seguir sem cupom') : tr(lang, 'Siguiente', 'Next', 'Próximo');
+  const nav = (
+    <div className="mt-5 flex items-center justify-between gap-3">
+      {at > 0 ? <button onClick={back} disabled={busy} className={btnGhost}>{tr(lang, 'Atrás', 'Back', 'Voltar')}</button> : <span />}
+      {step !== 'pay' && <button onClick={next} disabled={step === 'plan' && soon(plan)} className={btnPrimary}>{nextLabel}</button>}
+    </div>
+  );
+
   return (
     <div>
       <PageHead title={tr(lang, 'Elegí tu plan', 'Choose your plan', 'Escolha seu plano')} sub={tr(lang, 'Tu cuenta está aprobada. Elegí un plan y pagalo para cargar tus proyectos. Todos los precios en dólares estadounidenses (US$).', 'Your account is approved. Choose a plan and pay for it to add your projects. All prices in US dollars (US$).', 'Sua conta foi aprovada. Escolha um plano e pague para cadastrar seus projetos. Todos os preços em dólares americanos (US$).')} />
-      {pending && (
-        <Note>{pending.payment_method === 'bank'
-          ? tr(lang, 'Pediste pagar por transferencia: el equipo te envía la factura. Podés elegir pagar con tarjeta acá si preferís.', 'You asked to pay by bank transfer: the team sends you the invoice. You can pay by card here instead.', 'Você pediu para pagar por transferência: a equipe envia a fatura. Pode pagar com cartão aqui se preferir.')
-          : tr(lang, 'Tu pago anterior no se terminó. Podés intentarlo de nuevo.', "Your previous payment wasn't finished. You can try again.", 'Seu pagamento anterior não foi concluído. Tente de novo.')}</Note>
-      )}
+      {pending && <Note>{tr(lang, 'Tu pago anterior no se terminó. Revisá tu elección y pagá de nuevo.', "Your previous payment wasn't finished. Check your choices and pay again.", 'Seu pagamento anterior não foi concluído. Revise sua escolha e pague de novo.')}</Note>}
       {ended && <Note tone="neutral">{tr(lang, 'Tu plan anterior terminó. Tus proyectos siguen en Desarrollos sin los extras pagos; con un plan nuevo vuelven a tenerlos.', 'Your previous plan ended. Your projects stay in Developments without the paid extras; a new plan brings them back.', 'Seu plano anterior terminou. Seus projetos continuam em Lançamentos sem os extras pagos; um novo plano os traz de volta.')}</Note>}
 
-      <div className="grid md:grid-cols-3 gap-4 mb-7">
-        {PLANS.map((p) => {
-          const on = p.code === planCode;
-          const soon = p.comingSoon || !p.active;
+      {/* progress: done steps can be reopened */}
+      <ol className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px]">
+        {STEPS.map((s, i) => {
+          const state = i < at ? 'done' : i === at ? 'now' : 'todo';
           return (
-            <div key={p.code} className={`${card} p-5 flex flex-col ${on ? 'border-ink border-2 shadow-hard-sm' : ''} ${soon ? 'opacity-60' : ''}`}>
-              <div className="flex items-center justify-between gap-2 min-h-[24px]">
-                <span className="font-bold text-[18px] tracking-head">{p.name}</span>
-                {p.code === 'destacado' && !soon && <Pill tone="dark">{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill>}
-                {soon && <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill>}
-              </div>
-              <div className="mt-2"><span className="text-[28px] font-bold tracking-head">US${p.priceUsd}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span></div>
-              <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
-              <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
-                <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
-                <li>{p.maxWhatsapp} WhatsApp</li>
-              </ul>
-              <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid gap-1.5 flex-1">
-                {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
-              </ul>
-              <button disabled={soon || !!pay} onClick={() => setPlanCode(p.code)} className={`mt-4 ${on ? btnPrimary : btnGhost}`}>
-                {soon ? tr(lang, 'Próximamente', 'Coming soon', 'Em breve') : on ? tr(lang, 'Elegido', 'Selected', 'Escolhido') : tr(lang, 'Elegir', 'Choose', 'Escolher')}
+            <li key={s.key} className="flex items-center gap-2">
+              <button type="button" disabled={state === 'todo' || busy} onClick={() => go(i)}
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${state === 'now' ? 'border-ink bg-ink text-paper' : state === 'done' ? 'border-ink/40 text-ink hover:bg-ink/5' : 'border-ink/15 text-ink/40'}`}>
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${state === 'now' ? 'bg-paper text-ink' : state === 'done' ? 'bg-ink text-paper' : 'bg-ink/10 text-ink/50'}`}>{state === 'done' ? '✓' : i + 1}</span>
+                <span className="font-semibold">{s.label}</span>
               </button>
-            </div>
+              {i < STEPS.length - 1 && <span className={`h-px w-5 ${i < at ? 'bg-ink/50' : 'bg-ink/15'}`} />}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
-        <div className="grid gap-5">
-          <div className={`${card} p-5`}>
-            <div className={`${eyebrow} mb-3`}>{tr(lang, 'Plazo', 'Term', 'Prazo')}</div>
-            <div className="grid grid-cols-3 gap-2">
-              {PREPAY.map((p) => (
-                <button key={p.months} disabled={!!pay} onClick={() => setMonths(p.months)} className={`rounded-input border px-2 py-3 text-center ${months === p.months ? 'border-ink bg-ink text-paper' : 'border-ink/20 hover:bg-ink/5'}`}>
-                  <div className="text-[14px] font-semibold">{termLabel(lang, p)}</div>
-                  <div className={`text-[12px] ${months === p.months ? 'text-paper/70' : 'text-ink/50'}`}>{p.pct ? `−${p.pct}%` : tr(lang, 'sin descuento', 'no discount', 'sem desconto')}</div>
-                </button>
-              ))}
-            </div>
-            <p className="mt-2.5 text-[12px] text-ink/50">{tr(lang, 'Se cobra mes a mes; el plazo es tu compromiso y define el descuento.', 'Charged month by month; the term is your commitment and sets the discount.', 'Cobrado mês a mês; o prazo é o seu compromisso e define o desconto.')}</p>
-          </div>
-
-          {plan.zones > 0 && <ZoneFields lang={lang} zone={zone} setZone={setZone} zoneCity={zoneCity} setZoneCity={setZoneCity} disabled={!!pay} />}
-
-          <div className={`${card} p-5`}>
-            <div className={`${eyebrow} mb-3`}>{tr(lang, 'Cupón', 'Coupon', 'Cupom')}</div>
-            <form onSubmit={(e) => { e.preventDefault(); setCoupon(couponText.trim().toUpperCase()); }} className="flex gap-2">
-              <input disabled={!!pay} className={`${input} uppercase`} value={couponText} onChange={(e) => setCouponText(e.target.value)} placeholder={FOUNDING.code} />
-              <button type="submit" disabled={!!pay} className={btnGhost}>{tr(lang, 'Aplicar', 'Apply', 'Aplicar')}</button>
-            </form>
-            {coupon && q.coupon && <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% los primeros ${FOUNDING.months} meses.`, `${FOUNDING.code} applied: ${FOUNDING.pct}% off the first ${FOUNDING.months} months.`, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% nos primeiros ${FOUNDING.months} meses.`)}</p>}
-            {coupon && couponErr && <p className="mt-2 text-[13px] text-[#8a2c22]">{couponErr}</p>}
-            {FOUNDING.active && <p className="mt-2.5 text-[12px] text-ink/50">{tr(lang,
-              `Cupón ${FOUNDING.code}: ${FOUNDING.pct}% de descuento los primeros ${FOUNDING.months} meses, con plazo de ${FOUNDING.minTerm} meses o más. Una vez por empresa (RUC). Quedan ${FOUNDING.left} de ${FOUNDING.perCountry} lugares en ${country}.`,
-              `Coupon ${FOUNDING.code}: ${FOUNDING.pct}% off the first ${FOUNDING.months} months, on a term of ${FOUNDING.minTerm} months or more. Once per company (tax ID). ${FOUNDING.left} of ${FOUNDING.perCountry} spots left in ${country}.`,
-              `Cupom ${FOUNDING.code}: ${FOUNDING.pct}% de desconto nos primeiros ${FOUNDING.months} meses, com prazo de ${FOUNDING.minTerm} meses ou mais. Uma vez por empresa. Restam ${FOUNDING.left} de ${FOUNDING.perCountry} vagas em ${country}.`)}</p>}
-          </div>
-
-          <div className={`${card} p-5`}>
-            <div className={`${eyebrow} mb-3`}>{tr(lang, 'Forma de pago', 'Payment method', 'Forma de pagamento')}</div>
-            {pay ? (
-              <DevCardPayment lang={lang} mode={pay.mode} clientSecret={pay.clientSecret} amount={pay.amount} card={pay.card} onPaid={() => setDone('card')}
-                onOtherCard={() => setPay({ ...pay, mode: 'form' })} />
-            ) : (
-              <PayChoice lang={lang} savedCard={savedCard} method={method} setMethod={setMethod} cardChoice={cardChoice} setCardChoice={setCardChoice} />
-            )}
-          </div>
-        </div>
-
-        <div className={`${card} p-5 lg:sticky lg:top-6`}>
-          <div className={`${eyebrow} mb-3`}>{tr(lang, 'Resumen', 'Summary', 'Resumo')}</div>
-          <div className="flex justify-between text-[14px]"><span>{plan.name} · {termLabel(lang, prepay)}</span><span>{usd(plan.priceUsd)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
-          {prepay.pct > 0 && <div className="flex justify-between text-[13px] text-ink/60 mt-1.5"><span>{tr(lang, `Descuento por plazo −${prepay.pct}%`, `Term discount −${prepay.pct}%`, `Desconto por prazo −${prepay.pct}%`)}</span><span>−{usd(plan.priceUsd - q.termPrice)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>}
-          {q.coupon && <div className="flex justify-between text-[13px] text-ink/60 mt-1.5"><span>{tr(lang, `${FOUNDING.code} −${FOUNDING.pct}% (meses 1 a ${FOUNDING.months})`, `${FOUNDING.code} −${FOUNDING.pct}% (months 1 to ${FOUNDING.months})`, `${FOUNDING.code} −${FOUNDING.pct}% (meses 1 a ${FOUNDING.months})`)}</span><span>−{usd(plan.priceUsd - q.couponPrice)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>}
-          <div className="mt-4 pt-3 border-t border-ink/10">
-            <div className="text-[12px] text-ink/50 mb-1.5">{tr(lang, `Cobro mes a mes (${q.commitMonths} meses de compromiso)`, `Monthly charges (${q.commitMonths}-month commitment)`, `Cobrança mês a mês (${q.commitMonths} meses de compromisso)`)}</div>
-            {scheduleRanges(q.schedule).map((r) => (
-              <div key={r.from} className="flex justify-between text-[13px] py-0.5">
-                <span className="text-ink/70">{r.from === r.to ? tr(lang, `Mes ${r.from}`, `Month ${r.from}`, `Mês ${r.from}`) : tr(lang, `Meses ${r.from} a ${r.to}`, `Months ${r.from} to ${r.to}`, `Meses ${r.from} a ${r.to}`)}</span>
-                <span className="font-mono">{usd(r.amount)} {r.to > r.from ? tr(lang, 'c/u', 'each', 'cada') : ''}</span>
+      <div className="grid lg:grid-cols-[1fr_360px] gap-5 items-start">
+        <div>
+          {step === 'plan' && (
+            <div className={`${card} p-5`}>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '1. Elegí tu plan', '1. Choose your plan', '1. Escolha seu plano')}</h2>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Precio de lista por mes. El plazo y el cupón se eligen en los pasos siguientes.', 'List price per month. You pick the term and coupon in the next steps.', 'Preço de tabela por mês. O prazo e o cupom são escolhidos nos próximos passos.')}</p>
+              <div className="grid md:grid-cols-3 gap-3">
+                {PLANS.map((p) => {
+                  const on = p.code === planCode;
+                  return (
+                    <button type="button" key={p.code} disabled={soon(p)} onClick={() => setPlanCode(p.code)}
+                      className={`text-left rounded-card border p-4 flex flex-col ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
+                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                        <span className="font-bold text-[18px] tracking-head">{p.name}</span>
+                        {soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill> : p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
+                      </div>
+                      <div className="mt-2"><span className="text-[26px] font-bold tracking-head">US${p.priceUsd}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span></div>
+                      <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
+                      <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
+                        <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
+                        <li>{p.maxWhatsapp} WhatsApp</li>
+                      </ul>
+                      <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid gap-1.5 flex-1">
+                        {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
+                      </ul>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-            <div className="flex justify-between text-[12px] text-ink/50 mt-1"><span>{tr(lang, 'Total del compromiso', 'Commitment total', 'Total do compromisso')}</span><span className="font-mono">{usd(q.total)}</span></div>
-          </div>
-          <div className="mt-4 pt-3 border-t border-ink/10 flex items-baseline justify-between">
-            <span className="font-semibold">{tr(lang, 'Hoy pagás', 'You pay today', 'Você paga hoje')}</span>
-            <span className="text-[26px] font-bold tracking-head">{q.valid ? usd(q.today) : '—'}</span>
-          </div>
-          {!q.valid && <p className="mt-2 text-[12px] text-[#8a2c22]">{couponErr || tr(lang, 'Este plan todavía no está disponible.', "This plan isn't available yet.", 'Este plano ainda não está disponível.')}</p>}
-          {err && <p className="mt-2 text-[12px] text-[#8a2c22]">{err}</p>}
-          {!pay && <button disabled={!q.valid || busy} onClick={start} className={`${btnPrimary} w-full mt-4`}>{busy ? <LoadingDots /> : method === 'bank' ? tr(lang, 'Pedir factura', 'Request invoice', 'Pedir fatura') : useSaved ? `${tr(lang, 'Pagar', 'Pay', 'Pagar')} ${q.valid ? usd(q.today) : ''}` : tr(lang, 'Continuar al pago', 'Continue to payment', 'Continuar para o pagamento')}</button>}
-          <p className="mt-3 text-[11px] text-ink/45">{tr(lang, 'Todos los precios en dólares estadounidenses (US$).', 'All prices in US dollars (US$).', 'Todos os preços em dólares americanos (US$).')}</p>
+              {nav}
+            </div>
+          )}
+
+          {step === 'term' && (
+            <div className={`${card} p-5`}>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '2. Elegí el plazo', '2. Choose the term', '2. Escolha o prazo')}</h2>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Mensual se cobra mes a mes. 6 y 12 meses se pagan por adelantado, con descuento, y se renuevan por el mismo plazo.', 'Monthly is charged month by month. 6 and 12 months are paid up front, with a discount, and renew for the same term.', 'Mensal é cobrado mês a mês. 6 e 12 meses são pagos adiantado, com desconto, e renovam pelo mesmo prazo.')}</p>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {PREPAY.map((p) => {
+                  const tq = quote(plan, p, '', null);
+                  const on = months === p.months;
+                  return (
+                    <button type="button" key={p.months} onClick={() => setMonths(p.months)}
+                      className={`text-left rounded-card border p-4 ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[16px]">{termLabel(lang, p)}</span>
+                        {p.pct ? <Pill tone="ok">−{p.pct}%</Pill> : null}
+                      </div>
+                      <div className="mt-2 text-[20px] font-bold tracking-head">{usd(tq.termPrice)}<span className="text-[12px] font-normal text-ink/55">/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
+                      <div className="mt-1 text-[12.5px] text-ink/60">{tq.upfront
+                        ? tr(lang, `${usd(tq.today)} por adelantado por ${p.months} meses`, `${usd(tq.today)} up front for ${p.months} months`, `${usd(tq.today)} adiantado por ${p.months} meses`)
+                        : tr(lang, `Cobro mensual · mínimo ${tq.commitMonths} ${tq.commitMonths === 1 ? 'mes' : 'meses'}`, `Charged monthly · ${tq.commitMonths}-month minimum`, `Cobrança mensal · mínimo ${tq.commitMonths} ${tq.commitMonths === 1 ? 'mês' : 'meses'}`)}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {nav}
+            </div>
+          )}
+
+          {step === 'zone' && (
+            <div className={`${card} p-5`}>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, `${at + 1}. Tu zona patrocinada`, `${at + 1}. Your sponsored zone`, `${at + 1}. Sua zona patrocinada`)}</h2>
+              <ZoneFields lang={lang} zone={zone} zoneCity={zoneCity} onPick={(z, c) => { setZone(z); setZoneCity(c); setErr(''); }} />
+              {err && <p className="mt-3 text-[13px] text-[#8a2c22]">{err}</p>}
+              {nav}
+            </div>
+          )}
+
+          {step === 'coupon' && (
+            <div className={`${card} p-5`}>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, `${at + 1}. ¿Tenés un cupón?`, `${at + 1}. Do you have a coupon?`, `${at + 1}. Tem um cupom?`)}</h2>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Es opcional: si no tenés, seguí sin cupón.', "It's optional: if you don't have one, continue without it.", 'É opcional: se não tiver, siga sem cupom.')}</p>
+              <form onSubmit={(e) => { e.preventDefault(); next(); }} className="flex gap-2">
+                <input className={`${input} uppercase`} value={couponText} onChange={(e) => setCouponText(e.target.value)} placeholder={FOUNDING.code} />
+                {coupon && <button type="button" onClick={() => { setCoupon(''); setCouponText(''); }} className={btnGhost}>{tr(lang, 'Quitar', 'Remove', 'Remover')}</button>}
+              </form>
+              {coupon && q.coupon && <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% los primeros ${FOUNDING.months} meses.`, `${FOUNDING.code} applied: ${FOUNDING.pct}% off the first ${FOUNDING.months} months.`, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% nos primeiros ${FOUNDING.months} meses.`)}</p>}
+              {couponErr && (
+                <div className="mt-2 text-[13px] text-[#8a2c22]">{couponErr}
+                  {q.error === 'needsTerm' && <button type="button" onClick={() => setStep('term')} className="ml-2 underline font-semibold">{tr(lang, 'Cambiar el plazo', 'Change the term', 'Mudar o prazo')}</button>}
+                </div>
+              )}
+              {FOUNDING.active && <p className="mt-3 text-[12px] text-ink/50">{tr(lang,
+                `Cupón ${FOUNDING.code}: ${FOUNDING.pct}% de descuento los primeros ${FOUNDING.months} meses, con plazo de ${FOUNDING.minTerm} meses o más. Una vez por empresa (RUC). Quedan ${FOUNDING.left} de ${FOUNDING.perCountry} lugares en ${country}.`,
+                `Coupon ${FOUNDING.code}: ${FOUNDING.pct}% off the first ${FOUNDING.months} months, on a term of ${FOUNDING.minTerm} months or more. Once per company (tax ID). ${FOUNDING.left} of ${FOUNDING.perCountry} spots left in ${country}.`,
+                `Cupom ${FOUNDING.code}: ${FOUNDING.pct}% de desconto nos primeiros ${FOUNDING.months} meses, com prazo de ${FOUNDING.minTerm} meses ou mais. Uma vez por empresa. Restam ${FOUNDING.left} de ${FOUNDING.perCountry} vagas em ${country}.`)}</p>}
+              {nav}
+            </div>
+          )}
+
+          {step === 'pay' && (
+            <div className={`${card} p-5`}>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, `${at + 1}. Pago`, `${at + 1}. Payment`, `${at + 1}. Pagamento`)}</h2>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Pago con tarjeta de crédito o débito. La tarjeta queda guardada para las renovaciones.', 'Pay by credit or debit card. The card is saved for the renewals.', 'Pagamento com cartão de crédito ou débito. O cartão fica salvo para as renovações.')}</p>
+              {pay ? (
+                <DevCardPayment lang={lang} mode={pay.mode} clientSecret={pay.clientSecret} amount={pay.amount} card={pay.card} onPaid={() => setDone(true)}
+                  onOtherCard={() => setPay({ ...pay, mode: 'form' })} />
+              ) : (
+                <PayChoice lang={lang} savedCard={savedCard} cardChoice={cardChoice} setCardChoice={setCardChoice} disabled={busy} />
+              )}
+              {!q.valid && <p className="mt-3 text-[13px] text-[#8a2c22]">{couponErr || tr(lang, 'Este plan todavía no está disponible.', "This plan isn't available yet.", 'Este plano ainda não está disponível.')}</p>}
+              {err && <p className="mt-3 text-[13px] text-[#8a2c22]">{err}</p>}
+              <div className="mt-5 flex items-center justify-between gap-3">
+                <button onClick={back} disabled={busy} className={btnGhost}>{tr(lang, 'Atrás', 'Back', 'Voltar')}</button>
+                {!pay && <button disabled={!q.valid || busy} onClick={start} className={btnPrimary}>{busy ? <LoadingDots /> : useSaved ? `${tr(lang, 'Pagar', 'Pay', 'Pagar')} ${usd(q.today)}` : tr(lang, 'Continuar al pago', 'Continue to payment', 'Continuar para o pagamento')}</button>}
+              </div>
+            </div>
+          )}
         </div>
+
+        <Summary lang={lang} plan={plan} prepay={prepay} q={q} founding={FOUNDING} zone={zone} zoneCity={zoneCity} />
       </div>
     </div>
   );
 }
 
-function ZoneFields({ lang, zone, setZone, zoneCity, setZoneCity, disabled }) {
+// The order summary beside every checkout step.
+function Summary({ lang, plan, prepay, q, founding, zone, zoneCity }) {
+  const N = q.billingMonths || 1;
+  const first = (q.schedule || []).slice(0, N);
+  const line = (k, v, cls = '') => <div className={`flex justify-between gap-3 text-[13px] mt-1.5 ${cls}`}><span>{k}</span><span className="font-mono">{v}</span></div>;
   return (
-    <div className={`${card} p-5`}>
-      <div className={`${eyebrow} mb-3`}>{tr(lang, 'Zona patrocinada', 'Sponsored zone', 'Zona patrocinada')}</div>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div><label className={label}>{tr(lang, 'Ciudad', 'City', 'Cidade')}</label><select disabled={disabled} className={input} value={zoneCity} onChange={(e) => setZoneCity(e.target.value)}>{(COUNTRY.cities || []).map((c) => <option key={c.slug}>{c.name}</option>)}</select></div>
-        <div><label className={label}>{tr(lang, 'Barrio o zona', 'Neighbourhood or area', 'Bairro ou zona')}</label><input disabled={disabled} className={input} value={zone} onChange={(e) => setZone(e.target.value)} placeholder="Villa Morra" /></div>
+    <div className={`${card} p-5 lg:sticky lg:top-6`}>
+      <div className={`${eyebrow} mb-3`}>{tr(lang, 'Resumen', 'Summary', 'Resumo')}</div>
+      <div className="flex justify-between text-[14px] font-semibold"><span>{plan.name} · {termLabel(lang, prepay)}</span><span>{usd(plan.priceUsd)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
+      {prepay.pct > 0 && line(tr(lang, `Descuento por plazo −${prepay.pct}%`, `Term discount −${prepay.pct}%`, `Desconto por prazo −${prepay.pct}%`), `−${usd(plan.priceUsd - q.termPrice)}/${tr(lang, 'mes', 'mo', 'mês')}`, 'text-ink/60')}
+      {q.coupon && line(tr(lang, `${founding.code} −${founding.pct}% (meses 1 a ${founding.months})`, `${founding.code} −${founding.pct}% (months 1 to ${founding.months})`, `${founding.code} −${founding.pct}% (meses 1 a ${founding.months})`), `−${usd(plan.priceUsd - q.couponPrice)}/${tr(lang, 'mes', 'mo', 'mês')}`, 'text-ink/60')}
+      {plan.zones > 0 && line(tr(lang, 'Zona patrocinada', 'Sponsored zone', 'Zona patrocinada'), zone ? `${zone}${zoneCity ? `, ${zoneCity}` : ''}` : '—', 'text-ink/60')}
+
+      <div className="mt-4 pt-3 border-t border-ink/10">
+        <div className="text-[12px] text-ink/50 mb-1">{q.upfront
+          ? tr(lang, `Pago por adelantado: ${N} meses`, `Paid up front: ${N} months`, `Pago adiantado: ${N} meses`)
+          : tr(lang, `Cobro mes a mes (${q.commitMonths} ${q.commitMonths === 1 ? 'mes' : 'meses'} de compromiso)`, `Charged monthly (${q.commitMonths}-month commitment)`, `Cobrança mês a mês (${q.commitMonths} meses de compromisso)`)}</div>
+        {scheduleRanges(q.upfront ? first : q.schedule || []).map((r) => (
+          <div key={r.from} className="flex justify-between text-[13px] py-0.5">
+            <span className="text-ink/70">{r.from === r.to ? tr(lang, `Mes ${r.from}`, `Month ${r.from}`, `Mês ${r.from}`) : tr(lang, `Meses ${r.from} a ${r.to}`, `Months ${r.from} to ${r.to}`, `Meses ${r.from} a ${r.to}`)}</span>
+            <span className="font-mono">{usd(r.amount)} {r.to > r.from ? tr(lang, 'c/u', 'each', 'cada') : ''}</span>
+          </div>
+        ))}
       </div>
+      <div className="mt-4 pt-3 border-t border-ink/10 flex items-baseline justify-between">
+        <span className="font-semibold">{tr(lang, 'Hoy pagás', 'You pay today', 'Você paga hoje')}</span>
+        <span className="text-[26px] font-bold tracking-head">{q.valid ? usd(q.today) : '—'}</span>
+      </div>
+      {q.valid && (
+        <p className="mt-1 text-[12px] text-ink/55">{q.upfront
+          ? tr(lang, `Después ${usd(q.periodPrice)} cada ${N} meses (renovación automática).`, `Then ${usd(q.periodPrice)} every ${N} months (renews automatically).`, `Depois ${usd(q.periodPrice)} a cada ${N} meses (renovação automática).`)
+          : tr(lang, `Después ${usd(q.termPrice)} por mes.`, `Then ${usd(q.termPrice)} a month.`, `Depois ${usd(q.termPrice)} por mês.`)}</p>
+      )}
+      <p className="mt-3 text-[11px] text-ink/45">{tr(lang, 'Todos los precios en dólares estadounidenses (US$).', 'All prices in US dollars (US$).', 'Todos os preços em dólares americanos (US$).')}</p>
+    </div>
+  );
+}
+
+// The sponsored zone, picked with the same Google Places search the site uses (the barrio Google
+// gives = what a buyer's zone search matches; the city when Google has no barrio for the spot).
+function ZoneFields({ lang, zone, zoneCity, onPick, disabled }) {
+  const [text, setText] = useState(zone ? `${zone}${zoneCity ? `, ${zoneCity}` : ''}` : '');
+  return (
+    <div className="mt-3">
+      <label className={label}>{tr(lang, 'Buscá el barrio o la zona', 'Search for the neighbourhood or area', 'Busque o bairro ou a zona')}</label>
+      {disabled ? <div className={`${input} opacity-60`}>{text}</div> : (
+        <AddressAutocomplete value={text} onChange={setText} className={input}
+          placeholder={tr(lang, 'Ej.: Villa Morra, Asunción', 'e.g. Villa Morra, Asunción', 'Ex.: Villa Morra, Asunción')}
+          onSelect={(p) => { const z = p.neighborhood || p.city || ''; onPick(z, z === p.city ? '' : p.city || ''); }} />
+      )}
+      {zone
+        ? <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, `Zona elegida: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Chosen zone: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Zona escolhida: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`)}</p>
+        : <p className="mt-2 text-[12px] text-ink/50">{tr(lang, 'Escribí y elegí una opción de la lista de Google.', 'Type and pick an option from the Google list.', 'Digite e escolha uma opção da lista do Google.')}</p>}
       <p className="mt-2.5 text-[12px] text-ink/50">{tr(lang, 'Cuando alguien busca esa zona, tus proyectos salen entre los 3 primeros como «Patrocinado». Hay lugar para 3 desarrolladores por zona.', 'When someone searches that zone, your projects show in the top 3 as "Sponsored". There is room for 3 developers per zone.', 'Quando alguém busca essa zona, seus projetos aparecem entre os 3 primeiros como «Patrocinado». Há lugar para 3 incorporadoras por zona.')}</p>
     </div>
   );
@@ -303,7 +421,9 @@ function ManagePlan({ lang, data, opts, refresh }) {
       : <Pill tone="warn">{tr(lang, 'Termina al fin del período', 'Ends at period end', 'Termina no fim do período')}</Pill>;
   const bankUpName = opts.bankUpgrade ? (options.find((o) => o.code === opts.bankUpgrade.plan_code)?.name || opts.bankUpgrade.plan_code) : '';
   const rows = [
-    [tr(lang, 'Precio', 'Price', 'Preço'), `${usd(sub.quote?.termPrice ?? plan?.priceUsd ?? 0)}/${tr(lang, 'mes', 'mo', 'mês')}${sub.term_months > 1 ? ` · ${tr(lang, `plazo de ${sub.term_months} meses`, `${sub.term_months}-month term`, `prazo de ${sub.term_months} meses`)}` : ''}`],
+    [tr(lang, 'Precio', 'Price', 'Preço'), sub.term_months > 1
+      ? `${usd(Math.round((sub.quote?.termPrice ?? plan?.priceUsd ?? 0) * sub.term_months * 100) / 100)}${perPeriod(lang, sub.term_months)} · ${tr(lang, `pagado por adelantado (${usd(sub.quote?.termPrice ?? plan?.priceUsd ?? 0)}/mes)`, `paid up front (${usd(sub.quote?.termPrice ?? plan?.priceUsd ?? 0)}/mo)`, `pago adiantado (${usd(sub.quote?.termPrice ?? plan?.priceUsd ?? 0)}/mês)`)}`
+      : `${usd(sub.quote?.termPrice ?? plan?.priceUsd ?? 0)}/${tr(lang, 'mes', 'mo', 'mês')}`],
     [sub.status === 'canceling' ? tr(lang, 'Termina el', 'Ends on', 'Termina em') : tr(lang, 'Se renueva el', 'Renews on', 'Renova em'), fmtDate(lang, sub.current_period_end)],
     [tr(lang, 'Plazo mínimo hasta', 'Minimum term until', 'Prazo mínimo até'), sub.commitment_end ? fmtDate(lang, sub.commitment_end) : '—'],
     [tr(lang, 'Forma de pago', 'Payment method', 'Forma de pagamento'), isBank ? tr(lang, 'Transferencia bancaria', 'Bank transfer', 'Transferência bancária') : opts.card?.label || tr(lang, 'Tarjeta', 'Card', 'Cartão')],
@@ -344,7 +464,7 @@ function ManagePlan({ lang, data, opts, refresh }) {
           </div>
         </div>
         <div className="rounded-card border border-ink/12 bg-bone p-4 text-[12px] text-ink/60 grid gap-2">
-          <p><b className="text-ink/80">{tr(lang, 'Subir de plan:', 'Upgrade:', 'Subir de plano:')}</b> {tr(lang, 'es inmediato. Hoy pagás solo la diferencia por los días que quedan del mes; desde la próxima renovación, el precio nuevo.', 'it is immediate. Today you only pay the difference for the days left this month; from the next renewal, the new price.', 'é imediato. Hoje você paga só a diferença dos dias que faltam no mês; a partir da próxima renovação, o preço novo.')}</p>
+          <p><b className="text-ink/80">{tr(lang, 'Subir de plan:', 'Upgrade:', 'Subir de plano:')}</b> {tr(lang, 'es inmediato. Hoy pagás solo la diferencia por los días que quedan del período pagado; desde la próxima renovación, el precio nuevo.', 'it is immediate. Today you only pay the difference for the days left in the paid period; from the next renewal, the new price.', 'é imediato. Hoje você paga só a diferença dos dias que faltam no período pago; a partir da próxima renovação, o preço novo.')}</p>
           <p><b className="text-ink/80">{tr(lang, 'Bajar de plan:', 'Downgrade:', 'Descer de plano:')}</b> {tr(lang, 'se hace al final del período pagado y después del plazo mínimo. Si tenés más proyectos que los que permite el plan nuevo, elegís cuáles siguen; los otros se pausan y vuelven si subís de plan.', 'it happens at the end of the paid period, after the minimum term. If you have more projects than the new plan allows, you choose which stay; the others pause and come back if you upgrade.', 'acontece no fim do período pago, depois do prazo mínimo. Se você tiver mais projetos do que o novo plano permite, escolhe quais ficam; os outros são pausados e voltam se você subir de plano.')}</p>
           <p><b className="text-ink/80">{tr(lang, 'Si un pago falla:', 'If a payment fails:', 'Se um pagamento falhar:')}</b> {tr(lang, 'tenés 7 días para pagar (te avisamos cada día). Después se apagan los extras pagos; tus proyectos siguen en Desarrollos.', 'you have 7 days to pay (we remind you every day). Then the paid extras switch off; your projects stay in Developments.', 'você tem 7 dias para pagar (avisamos todo dia). Depois os extras pagos são desligados; seus projetos continuam em Lançamentos.')}</p>
         </div>
@@ -390,7 +510,7 @@ function ChangeCard({ lang, o, pending, allowedFrom, isBank, bankUpgrade, onPick
     body = (
       <>
         <div>{tr(lang, 'Hoy pagás', 'You pay today', 'Você paga hoje')} <b>{usd(up.due)}</b>{up.daysLeft != null ? ` ${tr(lang, `(diferencia por ${up.daysLeft} ${up.daysLeft === 1 ? 'día' : 'días'})`, `(difference for ${up.daysLeft} ${up.daysLeft === 1 ? 'day' : 'days'})`, `(diferença por ${up.daysLeft} ${up.daysLeft === 1 ? 'dia' : 'dias'})`)}` : ''}</div>
-        {up.nextCharge != null && <div>{tr(lang, 'Después', 'Then', 'Depois')} {usd(up.nextCharge)}/{tr(lang, 'mes', 'mo', 'mês')}{up.foundingMonthsLeft ? ` (${tr(lang, `${up.foundingMonthsLeft} ${up.foundingMonthsLeft === 1 ? 'mes' : 'meses'} más con FUNDADOR`, `${up.foundingMonthsLeft} more ${up.foundingMonthsLeft === 1 ? 'month' : 'months'} with FUNDADOR`, `mais ${up.foundingMonthsLeft} ${up.foundingMonthsLeft === 1 ? 'mês' : 'meses'} com FUNDADOR`)})` : ''}</div>}
+        {up.nextCharge != null && <div>{tr(lang, 'Después', 'Then', 'Depois')} {usd(up.nextCharge)}{perPeriod(lang, up.billingMonths)}{up.foundingMonthsLeft ? ` (${tr(lang, `${up.foundingMonthsLeft} ${up.foundingMonthsLeft === 1 ? 'mes' : 'meses'} más con FUNDADOR`, `${up.foundingMonthsLeft} more ${up.foundingMonthsLeft === 1 ? 'month' : 'months'} with FUNDADOR`, `mais ${up.foundingMonthsLeft} ${up.foundingMonthsLeft === 1 ? 'mês' : 'meses'} com FUNDADOR`)})` : ''}</div>}
         {o.minMonths > 1 && up.commitmentEnd && <div>{tr(lang, `Permanencia mínima hasta el ${fmtDate(lang, up.commitmentEnd)}`, `Minimum term until ${fmtDate(lang, up.commitmentEnd)}`, `Permanência mínima até ${fmtDate(lang, up.commitmentEnd)}`)}</div>}
       </>
     );
@@ -430,8 +550,7 @@ function ChangePanel({ lang, o, sub, plan, opts, isBank, onClose, onDone }) {
   const isUp = o.kind === 'upgrade';
   const savedCard = opts.card;
   const [zone, setZone] = useState(sub.zone || '');
-  const [zoneCity, setZoneCity] = useState(sub.zone_city || COUNTRY.cities?.[0]?.name || '');
-  const [method, setMethod] = useState('card');
+  const [zoneCity, setZoneCity] = useState(sub.zone_city || '');
   const [cardChoice, setCardChoice] = useState('saved');
   const live = (opts.projects || []).filter((p) => p.status === 'approved' && !p.paused);
   const [keep, setKeep] = useState(() => live.filter((p) => !(o.downgrade?.pause || []).includes(p.id)).map((p) => p.id));
@@ -472,9 +591,14 @@ function ChangePanel({ lang, o, sub, plan, opts, isBank, onClose, onDone }) {
             <div className="flex justify-between gap-3 text-ink/60"><span>{tr(lang, `Ya pagado de ${plan?.name} por esos días`, `Already paid for ${plan?.name} for those days`, `Já pago do ${plan?.name} por esses dias`)}</span><span className="font-mono">−{usd(up.credit)}</span></div>
             <div className="flex justify-between gap-3 font-semibold pt-1 border-t border-ink/10"><span>{tr(lang, 'Hoy pagás', 'You pay today', 'Você paga hoje')}</span><span className="font-mono">{usd(up.due)}</span></div>
             {up.waived && <div className="text-[12px] text-ink/50">{tr(lang, 'Menos de US$0,50: no se cobra.', 'Under US$0.50: not charged.', 'Menos de US$0,50: não é cobrado.')}</div>}
-            {up.nextCharge != null && <div className="text-[12px] text-ink/55">{tr(lang, `Desde la próxima renovación: ${usd(up.nextCharge)}/mes.`, `From the next renewal: ${usd(up.nextCharge)}/month.`, `A partir da próxima renovação: ${usd(up.nextCharge)}/mês.`)}</div>}
+            {up.nextCharge != null && <div className="text-[12px] text-ink/55">{tr(lang, 'Desde la próxima renovación:', 'From the next renewal:', 'A partir da próxima renovação:')} {usd(up.nextCharge)}{perPeriod(lang, up.billingMonths)}.</div>}
           </div>
-          {needZone && <ZoneFields lang={lang} zone={zone} setZone={setZone} zoneCity={zoneCity} setZoneCity={setZoneCity} disabled={!!pay || busy} />}
+          {needZone && (
+            <div>
+              <div className={eyebrow}>{tr(lang, 'Zona patrocinada', 'Sponsored zone', 'Zona patrocinada')}</div>
+              <ZoneFields lang={lang} zone={zone} zoneCity={zoneCity} onPick={(z, c) => { setZone(z); setZoneCity(c); }} disabled={!!pay || busy} />
+            </div>
+          )}
           {pay ? (
             <DevCardPayment lang={lang} mode={pay.mode} clientSecret={pay.clientSecret} amount={pay.amount} card={pay.card} onPaid={doneUp}
               confirmPath="/api/developer/subscription/change/confirm" confirmBody={{ paymentIntentId: pay.paymentIntentId }}
@@ -482,7 +606,7 @@ function ChangePanel({ lang, o, sub, plan, opts, isBank, onClose, onDone }) {
           ) : isBank ? (
             <p className="text-[13px] text-ink/60">{tr(lang, `Pagás por transferencia: te enviamos una factura de ${usd(up.due)}. El cambio se activa cuando se acredita el pago.`, `You pay by bank transfer: we send you a ${usd(up.due)} invoice. The change turns on when the payment clears.`, `Você paga por transferência: enviamos uma fatura de ${usd(up.due)}. A mudança é ativada quando o pagamento for creditado.`)}</p>
           ) : up.due > 0 ? (
-            <PayChoice lang={lang} savedCard={savedCard} method={method} setMethod={setMethod} cardChoice={cardChoice} setCardChoice={setCardChoice} allowBank={false} disabled={busy} />
+            <PayChoice lang={lang} savedCard={savedCard} cardChoice={cardChoice} setCardChoice={setCardChoice} disabled={busy} />
           ) : null}
           <p className="text-[12px] text-ink/50">{tr(lang, 'Si el pago no pasa, no cambia nada.', "If the payment doesn't go through, nothing changes.", 'Se o pagamento não passar, nada muda.')}</p>
         </div>

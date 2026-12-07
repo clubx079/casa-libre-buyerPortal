@@ -204,7 +204,7 @@ function Overview({ lang, data, reload }) {
             <>
               <div className="text-[26px] font-bold tracking-head">{plan.name}</div>
               <div className="text-[13px] text-ink/60 mt-1">
-                {sub.current_period_end ? `${tr(lang, sub.status === 'canceling' ? 'Termina el' : 'Se renueva el', sub.status === 'canceling' ? 'Ends on' : 'Renews on', sub.status === 'canceling' ? 'Termina em' : 'Renova em')} ${fmtDate(lang, sub.current_period_end)} · ` : ''}US${plan.priceUsd}/{tr(lang, 'mes', 'mo', 'mês')}
+                {sub.current_period_end ? `${tr(lang, sub.status === 'canceling' ? 'Termina el' : 'Se renueva el', sub.status === 'canceling' ? 'Ends on' : 'Renews on', sub.status === 'canceling' ? 'Termina em' : 'Renova em')} ${fmtDate(lang, sub.current_period_end)} · ` : ''}{sub.term_months > 1 ? tr(lang, `plazo de ${sub.term_months} meses, pagado por adelantado`, `${sub.term_months}-month term, paid up front`, `prazo de ${sub.term_months} meses, pago adiantado`) : `US$${plan.priceUsd}/${tr(lang, 'mes', 'mo', 'mês')}`}
               </div>
               {sub.zone && <div className="text-[13px] text-ink/60 mt-1">{tr(lang, 'Zona patrocinada', 'Sponsored zone', 'Zona patrocinada')}: <b>{sub.zone}{sub.zone_city ? `, ${sub.zone_city}` : ''}</b></div>}
             </>
