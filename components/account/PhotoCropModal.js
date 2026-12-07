@@ -7,11 +7,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // avatar on the listings shows exactly what the user framed here. Zooming out below "cover"
 // is allowed (down to the whole image fitting inside the circle), so a wide company logo can be
 // shown whole: the empty area around it is white, on screen and in the exported JPEG.
+// aspect (width / height) + round={false}: a rectangular frame instead (the project photos' 4:3
+// "Adjust" window, owner 2026-12-07): the photo always fills the frame and the export is up to
+// 1600px wide.
 const VIEW = 300;   // size of the crop area on screen (px)
 const OUT = 800;    // size of the exported square (px); the server keeps at most 800px
+const RECT_W = 300; // width of the rectangular frame on screen (px)
+const RECT_OUT = 1600;
 const MAX_ZOOM = 4;
 
-export default function PhotoCropModal({ open, src, fallbackSrc = null, t, busy = false, onCancel, onSave }) {
+export default function PhotoCropModal({ open, src, fallbackSrc = null, t, busy = false, onCancel, onSave, onError, aspect = 1, round = true }) {
+  const VW = round ? VIEW : RECT_W;
+  const VH = round ? VIEW : Math.round(RECT_W / (aspect || 1));
   const [shown, setShown] = useState(src);
   const [img, setImg] = useState(null);         // { el, w, h }
   const [zoom, setZoom] = useState(1);          // 1 = the image just covers the frame; minZoom = it fits inside the circle
@@ -41,23 +48,24 @@ export default function PhotoCropModal({ open, src, fallbackSrc = null, t, busy 
   }, [open, busy, onCancel]);
 
   // Scale that makes the image cover the frame, times the zoom.
-  const cover = img ? Math.max(VIEW / img.w, VIEW / img.h) : 1;
+  const cover = img ? Math.max(VW / img.w, VH / img.h) : 1;
   const scale = cover * zoom;
   // Smallest zoom: the whole image (its diagonal) fits inside the round frame.
-  const minZoom = img ? Math.min(1, VIEW / Math.hypot(img.w, img.h) / cover) : 1;
+  // (a rectangular frame: never smaller than the frame — a photo has no empty borders)
+  const minZoom = img && round ? Math.min(1, VIEW / Math.hypot(img.w, img.h) / cover) : 1;
   // Larger than the frame: it may not move past its own edges. Smaller (zoomed out on a
   // logo): it may not leave the frame.
   const clamp = useCallback((p, s = scale) => {
     if (!img) return p;
-    const mx = Math.abs(img.w * s - VIEW) / 2;
-    const my = Math.abs(img.h * s - VIEW) / 2;
+    const mx = Math.abs(img.w * s - VW) / 2;
+    const my = Math.abs(img.h * s - VH) / 2;
     return { x: Math.min(mx, Math.max(-mx, p.x)), y: Math.min(my, Math.max(-my, p.y)) };
-  }, [img, scale]);
+  }, [img, scale, VW, VH]);
 
   const setZoomClamped = (z) => {
     const nz = Math.min(MAX_ZOOM, Math.max(minZoom, z));
     if (!img) return setZoom(nz);
-    const ns = Math.max(VIEW / img.w, VIEW / img.h) * nz;
+    const ns = Math.max(VW / img.w, VH / img.h) * nz;
     setZoom(nz);
     setPos((p) => clamp({ x: p.x * (ns / scale), y: p.y * (ns / scale) }, ns));
   };
@@ -89,31 +97,33 @@ export default function PhotoCropModal({ open, src, fallbackSrc = null, t, busy 
 
   const save = () => {
     if (!img || busy) return;
-    // The visible square is VIEW px on screen = VIEW / scale image px; never upscale a small crop.
-    const size = Math.max(1, Math.min(OUT, Math.round(VIEW / scale)));
-    const k = size / VIEW;                                    // output px per on-screen px
+    // The visible frame is VW px on screen = VW / scale image px; never upscale a small crop.
+    const outW = Math.max(1, Math.min(round ? OUT : RECT_OUT, Math.round(VW / scale)));
+    const k = outW / VW;                                      // output px per on-screen px
+    const outH = Math.max(1, Math.round(VH * k));
     const c = document.createElement('canvas');
-    c.width = size; c.height = size;
+    c.width = outW; c.height = outH;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, outW, outH);
     ctx.imageSmoothingQuality = 'high';
     // Draw the whole image where it sits on screen (works zoomed in or out past the edges).
     const dw = img.w * scale * k, dh = img.h * scale * k;
-    ctx.drawImage(img.el, (VIEW / 2 + pos.x) * k - dw / 2, (VIEW / 2 + pos.y) * k - dh / 2, dw, dh);
-    c.toBlob((b) => { if (b) onSave?.(b); }, 'image/jpeg', 0.92);
+    ctx.drawImage(img.el, (VW / 2 + pos.x) * k - dw / 2, (VH / 2 + pos.y) * k - dh / 2, dw, dh);
+    // an image from another site can't be read back from the canvas (the browser blocks it)
+    try { c.toBlob((b) => { if (b) onSave?.(b); else onError?.(); }, 'image/jpeg', 0.92); } catch { onError?.(); }
   };
 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={t.cropTitle}>
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => !busy && onCancel?.()} />
-      <div className="relative w-full max-w-[400px] bg-paper border-[1.5px] border-ink rounded-[22px] shadow-hard p-6 sm:p-7">
+      <div className={`relative w-full max-w-[400px] bg-paper border-[1.5px] border-ink rounded-[22px] shadow-hard p-6 sm:p-7`}>
         <h3 className="text-[20px] font-bold tracking-head leading-tight">{t.cropTitle}</h3>
         <p className="text-[13.5px] text-ink/60 mt-1 mb-5">{t.cropHint}</p>
 
         <div
           className="relative mx-auto overflow-hidden rounded-[16px] bg-white touch-none select-none cursor-grab active:cursor-grabbing"
-          style={{ width: VIEW, height: VIEW, maxWidth: '100%' }}
+          style={{ width: VW, height: VH, maxWidth: '100%' }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
           onWheel={onWheel}
           data-testid="photo-crop-area"
@@ -130,8 +140,8 @@ export default function PhotoCropModal({ open, src, fallbackSrc = null, t, busy 
               <span className="inline-block w-6 h-6 rounded-full border-2 border-ink/20 border-t-ink animate-spin" aria-hidden="true" />
             </div>
           )}
-          {/* the round frame: everything outside it is dimmed */}
-          <div className="absolute inset-0 pointer-events-none rounded-full" style={{ boxShadow: '0 0 0 9999px rgba(20,20,20,0.55)', border: '2px solid rgba(255,255,255,0.9)' }} />
+          {/* the round frame: everything outside it is dimmed (a rectangular frame: just its edge) */}
+          <div className={`absolute inset-0 pointer-events-none ${round ? 'rounded-full' : 'rounded-[16px]'}`} style={round ? { boxShadow: '0 0 0 9999px rgba(20,20,20,0.55)', border: '2px solid rgba(255,255,255,0.9)' } : { border: '2px solid rgba(255,255,255,0.9)' }} />
         </div>
 
         <div className="flex items-center gap-3 mt-5">
