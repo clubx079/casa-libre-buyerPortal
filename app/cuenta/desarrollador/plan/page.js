@@ -17,6 +17,7 @@ import { COUNTRY } from '@/lib/country';
 import { quote, scheduleRanges, usd } from '@/lib/devPricing';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, Modal, useDeveloper, api, ERR, fmtDate } from '@/components/developer/DevUi';
 import DevCardPayment from '@/components/developer/DevCardPayment';
+import LoadingDots from '@/components/LoadingDots';
 
 const PAID = ['active', 'past_due', 'canceling'];
 const termLabel = (lang, p) => (p.months === 1 ? tr(lang, 'Mensual', 'Monthly', 'Mensal') : tr(lang, `${p.months} meses`, `${p.months} months`, `${p.months} meses`));
@@ -42,13 +43,13 @@ export default function PlanPage() {
   const loadOpts = useCallback(async () => { const r = await api('/api/developer/subscription'); setOpts(r.ok ? r : { card: null, options: [], projects: [], liveProjects: 0 }); }, []);
   useEffect(() => { if (approved) loadOpts(); }, [approved, loadOpts]);
   const refresh = useCallback(() => { reload(); loadOpts(); }, [reload, loadOpts]);
-  if (loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (loading) return <LoadingDots block />;
   if (error || !data) return <div className={`${card} p-6 text-[14px] text-ink/65`}>{ERR(lang, error)}</div>;
   if (!approved) {
     return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{ERR(lang, 'not_approved')} <Link href="/cuenta/desarrollador" className="underline font-semibold">{tr(lang, 'Ver estado', 'See status', 'Ver status')}</Link></div>;
   }
   const sub = data.subscription;
-  if (sub && PAID.includes(sub.status)) return opts ? <ManagePlan lang={lang} data={data} opts={opts} refresh={refresh} /> : <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (sub && PAID.includes(sub.status)) return opts ? <ManagePlan lang={lang} data={data} opts={opts} refresh={refresh} /> : <LoadingDots block />;
   return <Checkout lang={lang} data={data} savedCard={opts?.card || null} onDone={refresh} />;
 }
 
@@ -237,7 +238,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
           </div>
           {!q.valid && <p className="mt-2 text-[12px] text-[#8a2c22]">{couponErr || tr(lang, 'Este plan todavía no está disponible.', "This plan isn't available yet.", 'Este plano ainda não está disponível.')}</p>}
           {err && <p className="mt-2 text-[12px] text-[#8a2c22]">{err}</p>}
-          {!pay && <button disabled={!q.valid || busy} onClick={start} className={`${btnPrimary} w-full mt-4`}>{busy ? '…' : method === 'bank' ? tr(lang, 'Pedir factura', 'Request invoice', 'Pedir fatura') : useSaved ? `${tr(lang, 'Pagar', 'Pay', 'Pagar')} ${q.valid ? usd(q.today) : ''}` : tr(lang, 'Continuar al pago', 'Continue to payment', 'Continuar para o pagamento')}</button>}
+          {!pay && <button disabled={!q.valid || busy} onClick={start} className={`${btnPrimary} w-full mt-4`}>{busy ? <LoadingDots /> : method === 'bank' ? tr(lang, 'Pedir factura', 'Request invoice', 'Pedir fatura') : useSaved ? `${tr(lang, 'Pagar', 'Pay', 'Pagar')} ${q.valid ? usd(q.today) : ''}` : tr(lang, 'Continuar al pago', 'Continue to payment', 'Continuar para o pagamento')}</button>}
           <p className="mt-3 text-[11px] text-ink/45">{tr(lang, 'Todos los precios en dólares estadounidenses (US$).', 'All prices in US dollars (US$).', 'Todos os preços em dólares americanos (US$).')}</p>
         </div>
       </div>
@@ -369,7 +370,7 @@ function ManagePlan({ lang, data, opts, refresh }) {
           <p className="mt-2 text-[14px] text-ink/65">{tr(lang, `Tu plan sigue hasta el ${fmtDate(lang, sub.current_period_end)}. Después tus proyectos siguen en Desarrollos, pero sin los extras pagos (zona patrocinada, pin con tu logo, proyectos cerca).`, `Your plan stays on until ${fmtDate(lang, sub.current_period_end)}. After that your projects stay in Developments, but without the paid extras (sponsored zone, logo pin, nearby projects).`, `Seu plano continua até ${fmtDate(lang, sub.current_period_end)}. Depois seus projetos continuam em Lançamentos, mas sem os extras pagos (zona patrocinada, pin com seu logo, projetos perto).`)}</p>
         )}
         <div className="mt-5 flex flex-wrap gap-2">
-          {!allowedFrom && <button onClick={cancel} disabled={busy} className={btnPrimary}>{busy ? '…' : tr(lang, 'Sí, cancelar', 'Yes, cancel', 'Sim, cancelar')}</button>}
+          {!allowedFrom && <button onClick={cancel} disabled={busy} className={btnPrimary}>{busy ? <LoadingDots /> : tr(lang, 'Sí, cancelar', 'Yes, cancel', 'Sim, cancelar')}</button>}
           <button onClick={() => setCancelOpen(false)} className={allowedFrom ? btnPrimary : btnGhost}>{allowedFrom ? tr(lang, 'Entendido', 'Got it', 'Entendi') : tr(lang, 'Volver', 'Back', 'Voltar')}</button>
         </div>
       </Modal>
@@ -507,7 +508,7 @@ function ChangePanel({ lang, o, sub, plan, opts, isBank, onClose, onDone }) {
       )}
       {err && <p className="mt-3 text-[13px] text-[#8a2c22]">{err}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
-        {!pay && <button onClick={() => submit()} disabled={busy} className={btnPrimary}>{busy ? '…' : isUp
+        {!pay && <button onClick={() => submit()} disabled={busy} className={btnPrimary}>{busy ? <LoadingDots /> : isUp
           ? (isBank ? tr(lang, 'Pedir factura', 'Request invoice', 'Pedir fatura') : up.due > 0 ? (savedCard && cardChoice === 'saved' ? `${tr(lang, 'Pagar', 'Pay', 'Pagar')} ${usd(up.due)}` : tr(lang, 'Continuar al pago', 'Continue to payment', 'Continuar para o pagamento')) : tr(lang, `Pasar a ${o.name}`, `Move to ${o.name}`, `Passar para ${o.name}`))
           : tr(lang, 'Programar el cambio', 'Schedule the change', 'Agendar a mudança')}</button>}
         <button onClick={onClose} className={btnGhost}>{tr(lang, 'Volver', 'Back', 'Voltar')}</button>

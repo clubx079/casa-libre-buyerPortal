@@ -9,6 +9,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import PhotoCropModal from './PhotoCropModal';
 import { useLang } from '@/lib/useLang';
 import { track } from '@/lib/analytics';
+import LoadingDots from '@/components/LoadingDots';
 
 const T = {
   es: {
@@ -244,7 +245,7 @@ export default function ProfilePhotoCard({ onView } = {}) {
         open={askRemove}
         title={t.removeTitle}
         message={t.confirmRemove}
-        confirmLabel={busy === 'remove' ? '…' : t.removeYes}
+        confirmLabel={busy === 'remove' ? <LoadingDots /> : t.removeYes}
         cancelLabel={t.cancel}
         danger
         busy={busy === 'remove'}

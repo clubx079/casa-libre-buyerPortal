@@ -6,12 +6,13 @@ import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
 import { DevSubNav, card } from '@/components/developer/DevUi';
 import { devpackVisible } from '@/components/devpack/useDevpackVisible';
+import LoadingDots from '@/components/LoadingDots';
 
 export default function DeveloperLayout({ children }) {
   const [lang] = useLang();
   const [visible, setVisible] = useState(null);
   useEffect(() => { devpackVisible().then(setVisible); }, []);
-  if (visible === null) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (visible === null) return <LoadingDots block />;
   if (!visible) {
     return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{tr(lang, 'Esta sección todavía no está disponible.', 'This section is not available yet.', 'Esta seção ainda não está disponível.')}</div>;
   }

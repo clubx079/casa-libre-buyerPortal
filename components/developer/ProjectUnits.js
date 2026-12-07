@@ -10,6 +10,7 @@ import { tr } from '@/lib/i18n';
 import { AVAILABILITY, money } from '@/lib/devpack/view';
 import { parseUnitsCsv, csvTemplateHref, CSV_COLUMNS } from '@/lib/devCsv';
 import { card, btnPrimary, btnGhost, eyebrow, api, ERR } from '@/components/developer/DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', availability: 'available' };
 const toView = (r) => ({ id: r.id, label: r.unit_label, type: r.property_type, beds: r.bedrooms, baths: Number(r.bathrooms), m2: Number(r.covered_area), price: Number(r.price), currency: r.currency, availability: r.unit_availability, listed: r.admin_status === 'active' });
@@ -31,7 +32,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
   };
   useEffect(() => { load(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!loaded) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (!loaded) return <LoadingDots block />;
 
   const maxUnits = plan?.maxUnits ?? 0;
   const room = maxUnits - units.length;

@@ -9,6 +9,7 @@ import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
 import ProjectUnits from '@/components/developer/ProjectUnits';
 import { card, btnGhost, PageHead, ReviewPill, useDeveloper, api } from '@/components/developer/DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 export default function UnitsPage() {
   const [lang] = useLang();
@@ -18,7 +19,7 @@ export default function UnitsPage() {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { api(`/api/developer/projects/${id}`).then((r) => { setProject(r.ok ? r.project : null); setLoaded(true); }); }, [id]);
 
-  if (!loaded) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (!loaded) return <LoadingDots block />;
   if (!project) {
     return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{tr(lang, 'No encontramos ese proyecto en tu cuenta.', "We couldn't find that project in your account.", 'Não encontramos esse projeto na sua conta.')} <Link href="/cuenta/desarrollador/proyectos" className="underline font-semibold">{tr(lang, 'Volver', 'Back', 'Voltar')}</Link></div>;
   }

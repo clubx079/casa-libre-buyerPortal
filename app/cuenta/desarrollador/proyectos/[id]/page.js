@@ -9,6 +9,7 @@ import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
 import ProjectWizard from '@/components/developer/ProjectWizard';
 import { card, btnGhost, api, useDeveloper } from '@/components/developer/DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 export default function EditProjectPage() {
   const [lang] = useLang();
@@ -16,7 +17,7 @@ export default function EditProjectPage() {
   const { data, loading } = useDeveloper();
   const [state, setState] = useState({ loading: true, project: null, units: [] });
   useEffect(() => { api(`/api/developer/projects/${id}`).then((r) => setState({ loading: false, project: r.ok ? r.project : null, units: r.ok ? r.units || [] : [] })); }, [id]);
-  if (state.loading || loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (state.loading || loading) return <LoadingDots block />;
   if (!state.project) {
     return (
       <div className={`${card} p-6 max-w-md`}>

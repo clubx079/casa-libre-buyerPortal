@@ -3,7 +3,7 @@
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
 import { projectLimitFor, getProjectsOf, getUnitsOf, uniqueProjectSlug } from '@/lib/devpack/account';
 import { parseProject, saveProjectRow } from '@/lib/devpack/projectInput';
-import { planGate } from '@/lib/devpack/projectWizard';
+import { projectGate } from '@/lib/devpack/projectWizard';
 import { insert } from '@/lib/db';
 import { COUNTRY } from '@/lib/country';
 
@@ -24,7 +24,10 @@ export async function POST(req) {
   if (ctx.res) return ctx.res;
   const lim = await projectLimitFor(ctx.developer);
   // the plan must be paid before the first project (an 'incomplete' subscription is not)
-  if (planGate(lim.sub) !== 'ok') return fail('no_plan', 402, { plan: lim.sub?.plan_code || null, status: lim.sub?.status || null });
+  // ...and no new project while a renewal payment is due (owner 2026-12-07)
+  const gate = projectGate(lim.sub);
+  if (gate === 'past_due') return fail('past_due', 402, { plan: lim.sub?.plan_code || null, status: 'past_due' });
+  if (gate !== 'ok') return fail('no_plan', 402, { plan: lim.sub?.plan_code || null, status: lim.sub?.status || null });
   if (!lim.check.ok) return fail(lim.check.error, 409, { limit: lim.check.limit, plan: lim.plan?.code, upgrade: lim.check.upgrade });
   // the wizard creates the draft after step 2 (basics + location); the rest is checked on "Send for review"
   const { row, errors } = parseProject(await readJson(req), COUNTRY, { draft: true });

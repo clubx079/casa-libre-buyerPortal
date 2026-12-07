@@ -10,6 +10,7 @@ import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-
 import { getStripePromise } from '@/lib/stripeClient';
 import { tr } from '@/lib/i18n';
 import { api } from './DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 const appearance = {
   theme: 'flat',
@@ -47,7 +48,7 @@ function Inner({ lang, amount, onPaid, confirmPath, confirmBody }) {
   return (
     <div className="grid gap-3">
       <PaymentElement options={{ layout: 'tabs' }} />
-      <button onClick={pay} disabled={busy || !stripe} className="w-full py-3 rounded-pill bg-ink text-paper font-bold text-[15px] disabled:opacity-50">{busy ? '…' : payLabel(lang, amount)}</button>
+      <button onClick={pay} disabled={busy || !stripe} className="w-full py-3 rounded-pill bg-ink text-paper font-bold text-[15px] disabled:opacity-50">{busy ? <LoadingDots /> : payLabel(lang, amount)}</button>
       {err && <div className="text-[12.5px] text-[#8a2c22]">{err}</div>}
     </div>
   );
@@ -70,7 +71,7 @@ function NextAction({ lang, stripeObj, clientSecret, amount, card, onPaid, onOth
   return (
     <div className="grid gap-3">
       <p className="text-[13.5px] text-ink/65">{tr(lang, `Tu banco pide confirmar el pago${card ? ` con ${card}` : ''}.`, `Your bank asks you to confirm the payment${card ? ` with ${card}` : ''}.`, `Seu banco pede para confirmar o pagamento${card ? ` com ${card}` : ''}.`)}</p>
-      <button onClick={run} disabled={busy} className="w-full py-3 rounded-pill bg-ink text-paper font-bold text-[15px] disabled:opacity-50">{busy ? '…' : `${tr(lang, 'Confirmar', 'Confirm', 'Confirmar')} US$${Number(amount || 0).toFixed(2)}`}</button>
+      <button onClick={run} disabled={busy} className="w-full py-3 rounded-pill bg-ink text-paper font-bold text-[15px] disabled:opacity-50">{busy ? <LoadingDots /> : `${tr(lang, 'Confirmar', 'Confirm', 'Confirmar')} US$${Number(amount || 0).toFixed(2)}`}</button>
       {err && <div className="text-[12.5px] text-[#8a2c22]">{err}</div>}
       {onOtherCard && <button onClick={onOtherCard} className="text-[13px] font-semibold underline underline-offset-4 justify-self-start">{tr(lang, 'Usar otra tarjeta', 'Use another card', 'Usar outro cartão')}</button>}
     </div>
@@ -81,7 +82,7 @@ export default function DevCardPayment({ lang, clientSecret, amount, onPaid, mod
   const [stripeObj, setStripeObj] = useState(undefined);
   useEffect(() => { Promise.resolve(getStripePromise()).then((s) => setStripeObj(s || null)).catch(() => setStripeObj(null)); }, []);
   if (stripeObj === null) return <div className="text-[13px] text-[#8a2c22]">{tr(lang, 'Los pagos con tarjeta no están disponibles ahora.', 'Card payments are not available right now.', 'Pagamentos com cartão indisponíveis agora.')}</div>;
-  if (!stripeObj) return <div className="text-[13px] text-ink/50 py-6 text-center">…</div>;
+  if (!stripeObj) return <div className="text-[13px] text-ink/50 py-6 text-center"><LoadingDots /></div>;
   if (mode === 'action') return <NextAction lang={lang} stripeObj={stripeObj} clientSecret={clientSecret} amount={amount} card={card} onPaid={onPaid} onOtherCard={onOtherCard} confirmPath={confirmPath} confirmBody={confirmBody} />;
   return <Elements key={clientSecret} stripe={stripeObj} options={{ clientSecret, appearance }}><Inner lang={lang} amount={amount} onPaid={onPaid} confirmPath={confirmPath} confirmBody={confirmBody} /></Elements>;
 }

@@ -22,6 +22,7 @@ import { isAccountPhone, checkPhoneProof } from '@/lib/listingPhone';
 import { decideNumbers, numbersMax, numbersView, SIGNUP_NUMBERS } from '@/lib/devpack/salesNumbers';
 import { checkLogo } from '@/lib/devpack/logo';
 import { logoWhatLabel, wrongLogoMessage } from '@/lib/devpack/logoCheck';
+import { proposedChanges, changeRows } from '@/lib/devpack/profileChanges';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,7 +52,7 @@ async function readForm(req) {
     let phones = strings('phones');
     if (phones.length === 1 && phones[0].startsWith('[')) { try { phones = JSON.parse(phones[0]); } catch { /* keep */ } }
     return {
-      brand: get('brand'), legal: get('legal'), ruc: get('ruc'), website: get('website'), instagram: get('instagram'), facebook: get('facebook'), about: get('about'), founded: get('founded'), email: get('email'),
+      brand: get('brand'), legal: get('legal'), ruc: get('ruc'), website: get('website'), instagram: get('instagram'), facebook: get('facebook'), about: get('about'), founded: get('founded'), email: get('email'), details: get('details'),
       phones, proofs: strings('phone_proof'), logo: fd.get('logo'), logo_token: get('logo_token'), lang: get('lang'),
     };
   }
@@ -171,9 +172,38 @@ export async function POST(req) {
   return json({ ok: true, developer: dev, logo: logoResult }, 201);
 }
 
+// The team: an approved developer changed its company details (they wait for approval).
+async function tellTeamChanges(dev, rows) {
+  const show = (v) => (v == null || v === '' ? '(empty)' : String(v).replace(/\s+/g, ' ').slice(0, 200));
+  return notifyTeam('developer_changes', {
+    subject: `Approval needed: ${dev.brand} changed its company details`,
+    title: 'Developer changed its company details',
+    lines: [
+      `${dev.brand} edited its company details. The account and its projects stay live with the current details until you approve the changes.`,
+      ...rows.map((r) => `${FIELD_LABEL[r.field] || r.field}: ${show(r.from)} -> ${show(r.to)}`),
+      `Tax ID now: ${dev.tax_id || '-'}`, `Email: ${dev.contact_email || '-'}`, `Country: ${COUNTRY.name}`,
+    ],
+    cta: APPROVALS(),
+  }).catch(() => null);
+}
+const FIELD_LABEL = { brand: 'Brand', legal_name: 'Legal name', tax_id: 'Tax ID', founded_year: 'Year founded', website: 'Website', instagram: 'Instagram', facebook: 'Facebook', about: 'About' };
+async function tellDeveloperChangesReceived(dev, lang) {
+  if (!realEmail(dev.contact_email)) return null;
+  return emailTo(dev.contact_email,
+    tr(lang, 'Recibimos los cambios de tus datos', 'We received the changes to your details', 'Recebemos as alterações dos seus dados'),
+    tr(lang, `Gracias, ${dev.brand}`, `Thank you, ${dev.brand}`, `Obrigado, ${dev.brand}`),
+    [
+      tr(lang, 'Recibimos los cambios de los datos de tu empresa. El equipo de Casa-Libre los revisa, normalmente el mismo día.', 'We received the changes to your company details. The Casa-Libre team reviews them, usually the same day.', 'Recebemos as alterações dos dados da sua empresa. A equipe da Casa-Libre revisa, normalmente no mesmo dia.'),
+      tr(lang, 'Mientras tanto tu cuenta y tus proyectos siguen publicados con los datos actuales. Te avisamos por email cuando los cambios estén aprobados.', 'Meanwhile your account and your projects stay live with the current details. We will email you once the changes are approved.', 'Enquanto isso sua conta e seus projetos continuam publicados com os dados atuais. Avisamos por e-mail quando as alterações forem aprovadas.'),
+    ]).catch(() => null);
+}
+
 // Edit: pending / needs_changes -> any field (exactly one sales number), and it goes back to review (pending).
-// approved -> only about, website, instagram, facebook, logo, founded year and the sales numbers
-// (up to the plan's maxWhatsapp once the plan is paid; new numbers must be proven).
+// approved -> the company details (brand, legal name, tax ID, year, website, Instagram, Facebook,
+// about) are NOT saved on the row: they wait in pending_changes for the team's approval (owner
+// 2026-12-07; the account stays approved, its projects are untouched). The logo and the sales
+// numbers change at once (up to the plan's maxWhatsapp once the plan is paid; new numbers proven).
+// `details=1` (the overview's edit form) with nothing different = withdraw the waiting changes.
 export async function PATCH(req) {
   const ctx = await devContext('developer');
   if (ctx.res) return ctx.res;
@@ -185,10 +215,17 @@ export async function PATCH(req) {
   const approved = d.status === 'approved';
   const patch = { updated_at: new Date().toISOString() };
   const has = (k) => f[k] !== undefined && f[k] !== null;
-  if (has('about')) patch.about = clip(f.about, 600);
-  if (has('website')) patch.website = clip(f.website, 200);
-  for (const k of ['instagram', 'facebook']) if (has(k)) patch[k] = clip(f[k], 200);
-  if (has('founded')) patch.founded_year = Number(f.founded) >= 1900 && Number(f.founded) <= 2100 ? Number(f.founded) : null;
+  let changes = null;
+  if (approved) {
+    changes = proposedChanges(d, f);
+    if (Object.keys(changes).length) Object.assign(patch, { pending_changes: changes, changes_submitted_at: patch.updated_at, changes_note: null });
+    else if (String(f.details || '') === '1' && d.pending_changes) Object.assign(patch, { pending_changes: null, changes_submitted_at: null });
+  } else {
+    if (has('about')) patch.about = clip(f.about, 600);
+    if (has('website')) patch.website = clip(f.website, 200);
+    for (const k of ['instagram', 'facebook']) if (has(k)) patch[k] = clip(f[k], 200);
+    if (has('founded')) patch.founded_year = Number(f.founded) >= 1900 && Number(f.founded) <= 2100 ? Number(f.founded) : null;
+  }
 
   const phonesIn = (Array.isArray(f.phones) ? f.phones : f.phones ? [f.phones] : []).filter((x) => String(x || '').trim());
   if (phonesIn.length) {
@@ -220,7 +257,18 @@ export async function PATCH(req) {
     patch.logo_url = up.url;
     patch.logo_check = logo.check;
   }
-  const [dev] = await saveWithFallback((r) => update('developers', `id=eq.${d.id}`, r), patch);
+  let dev;
+  try {
+    [dev] = await saveWithFallback((r) => update('developers', `id=eq.${d.id}`, r), patch);
+  } catch (e) {
+    // migration 040 not run yet: nothing was saved
+    if ('pending_changes' in patch && /pending_changes|changes_submitted_at|changes_note|column|PGRST204/i.test(String(e?.message || e))) return fail('migration_needed', 503);
+    throw e;
+  }
+  if (changes && Object.keys(changes).length) {
+    await tellTeamChanges(dev, changeRows(dev));
+    await tellDeveloperChangesReceived(dev, lang);
+  }
   if (d.status === 'needs_changes') {
     await tellTeamResubmitted(dev, d.review_note);
     await tellDeveloperReceived(dev, lang, { again: true });

@@ -13,13 +13,14 @@ import { STAGES, deliveryLabel } from '@/lib/devpack/view';
 import { STAGE_DB_TO_UI, checkProjectLimit } from '@/lib/devpack/core';
 import { projectsToPause } from '@/lib/devpack/planChange';
 import { card, btnPrimary, btnGhost, ReviewPill, Pill, PageHead, Modal, useDeveloper, ERR, api, fmtDate, UpgradeOffer } from '@/components/developer/DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 export default function ProjectsPage() {
   const [lang] = useLang();
   const router = useRouter();
   const { loading, data, error, reload } = useDeveloper();
   const [upgrade, setUpgrade] = useState(null);
-  if (loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (loading) return <LoadingDots block />;
   if (error || !data) return <div className={`${card} p-6 text-[14px] text-ink/65`}>{ERR(lang, error)}</div>;
   if (data.developer?.status !== 'approved') return <div className={`${card} p-6 max-w-md text-[14px] text-ink/65`}>{ERR(lang, 'not_approved')}</div>;
   const { plan, projects, subscription: sub } = data;
@@ -115,7 +116,7 @@ function KeepChooser({ lang, sub, pendingPlan, projects, onSaved }) {
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button onClick={save} disabled={busy || keep.length === 0} className={btnPrimary}>{busy ? '…' : tr(lang, 'Guardar mi elección', 'Save my choice', 'Salvar minha escolha')}</button>
+        <button onClick={save} disabled={busy || keep.length === 0} className={btnPrimary}>{busy ? <LoadingDots /> : tr(lang, 'Guardar mi elección', 'Save my choice', 'Salvar minha escolha')}</button>
         <Link href="/cuenta/desarrollador/plan" className="text-[13px] font-semibold underline underline-offset-4">{tr(lang, 'Anular el cambio de plan', 'Undo the plan change', 'Anular a mudança de plano')}</Link>
         {msg && <span className="text-[13px] text-ink/60">{msg}</span>}
       </div>

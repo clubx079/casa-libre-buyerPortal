@@ -3,7 +3,7 @@
 // useDeveloper() — the signed-in developer's state from GET /api/developer.
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { tr, localeFor } from '@/lib/i18n';
 
 // One fetch per page; reload() after an action.
@@ -52,6 +52,7 @@ export const ERR = (lang, code, x = {}) => ({
   not_paid: tr(lang, 'El pago no se completó. No cambió nada.', "The payment wasn't completed. Nothing changed.", 'O pagamento não foi concluído. Nada mudou.'),
   too_many: tr(lang, `Tu nuevo plan permite ${x.limit} ${x.limit === 1 ? 'proyecto' : 'proyectos'}.`, `Your new plan allows ${x.limit} ${x.limit === 1 ? 'project' : 'projects'}.`, `Seu novo plano permite ${x.limit} ${x.limit === 1 ? 'projeto' : 'projetos'}.`),
   network: tr(lang, 'Sin conexión. Probá de nuevo.', 'No connection. Try again.', 'Sem conexão. Tente de novo.'),
+  migration_needed: tr(lang, 'Esta función todavía no está activa. Probá más tarde.', 'This feature is not switched on yet. Try again later.', 'Este recurso ainda não está ativo. Tente mais tarde.'),
 }[code] || tr(lang, 'Algo salió mal. Probá de nuevo.', 'Something went wrong. Try again.', 'Algo deu errado. Tente de novo.'));
 
 export const card = 'bg-card border border-ink/15 rounded-card';
@@ -75,19 +76,16 @@ export function planState(data) {
 }
 
 // Tabs: Overview, My projects, Plan. Payments live on the account's one Payments page (/cuenta/pagos).
-// Roland's order: once approved, the area leads straight to "Choose your plan" until a plan is paid
-// (the Overview opens the Plan tab the first time; every other tab shows the "choose your plan" bar).
+// Roland's order: once approved, the area leads to "Choose your plan" until a plan is paid: every
+// tab but Plan shows the "choose your plan" bar. The Overview always opens (owner 2026-12-07: it
+// used to jump to the Plan tab, so an approved developer who hadn't paid could never see it);
+// a NEW project without a paid plan (or with a payment due) is what sends them to the Plan tab.
 export function DevSubNav({ lang }) {
   const path = usePathname() || '';
-  const router = useRouter();
   const { data, reload } = useDeveloper();
   useEffect(() => { reload(); }, [path, reload]);
   const st = planState(data);
   const needPlan = st.approved && !st.paid;
-  useEffect(() => {
-    if (!needPlan || st.paidOnce || st.waitingBank || path !== '/cuenta/desarrollador') return;
-    router.replace('/cuenta/desarrollador/plan');
-  }, [needPlan, st.paidOnce, st.waitingBank, path, router]);
   const items = [
     ['/cuenta/desarrollador', tr(lang, 'Resumen', 'Overview', 'Resumo')],
     ['/cuenta/desarrollador/proyectos', tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')],

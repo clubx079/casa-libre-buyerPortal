@@ -17,12 +17,14 @@ import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
 import { STAGES, moneyShort, deliveryLabel } from '@/lib/devpack/view';
 import { checkProjectLimit } from '@/lib/devpack/core';
-import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, planGate } from '@/lib/devpack/projectWizard';
+import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, projectGate } from '@/lib/devpack/projectWizard';
+import { useRouter } from 'next/navigation';
 import { photoSummary } from '@/lib/devpack/photoCheck';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, ReviewPill, api, ERR } from '@/components/developer/DevUi';
 import LocationStep from '@/components/developer/ProjectWizardLocation';
 import MediaStep from '@/components/developer/ProjectWizardMedia';
 import ProjectUnits from '@/components/developer/ProjectUnits';
+import LoadingDots from '@/components/LoadingDots';
 
 const MONTHS = { es: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], pt: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'] };
 const YEAR0 = new Date().getFullYear();
@@ -161,6 +163,12 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
     api(`/api/developer/projects/${project.id}`).then((r) => { if (r.ok) setUnits(r.units || []); });
   }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A new project needs a paid plan in good standing (owner 2026-12-07): not paid yet, or a renewal
+  // payment due → straight to the Plan tab to pay (the server refuses too: 402 no_plan / past_due).
+  const router = useRouter();
+  const gate = !initial && dev ? (blocked ? 'none' : projectGate(dev.subscription)) : 'ok';
+  useEffect(() => { if (gate !== 'ok') router.replace('/cuenta/desarrollador/plan'); }, [gate, router]);
+
   const saved = useMemo(() => formFromProject(project), [project]);
   const dirty = (s) => JSON.stringify(bodyFor(s, f)) !== JSON.stringify(bodyFor(s, saved));
 
@@ -177,7 +185,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
       setBusy(false);
       if (!r.ok) {
         if (r.error === 'project_limit') { setLimit(r); return false; }
-        if (r.error === 'no_plan') { setBlocked(r); return false; }
+        if (r.error === 'no_plan' || r.error === 'past_due') { setBlocked(r); return false; }
         if (r.error === 'invalid') { setErrs(r.fields || []); if ((r.fields || []).some((k) => ['name', 'stage', 'delivery'].includes(k))) setStep(0); }
         setErr(ERR(lang, r.error, r)); return false;
       }
@@ -219,8 +227,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
 
   // ── gates for a new project ──────────────────────────────────────────────────────────────
   if (!editing && dev) {
-    const gate = blocked ? 'none' : planGate(dev.subscription);
-    if (gate !== 'ok') return <NoPlan lang={lang} gate={blocked?.status === 'incomplete' ? 'unpaid' : gate} planName={dev.plan?.name} />;
+    if (gate !== 'ok') return <LoadingDots block />;   // on the way to the Plan tab
     const counted = (dev.projects || []).filter((p) => p.status !== 'rejected').length;
     const lim = limit || (() => { const c = checkProjectLimit(dev.config, dev.plan, counted); return c.ok ? null : c; })();
     if (lim) return <div className={`${card} p-6 max-w-lg`}><UpgradeOffer lang={lang} plan={dev.plan || { name: lim.plan }} limit={lim} /></div>;
@@ -345,7 +352,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
 
             {project.status === 'draft' && (
               <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={submit} disabled={busy || blockers.some((b) => b !== 'photos_checking') || locked} className={btnPrimary}>{busy ? '…' : tr(lang, 'Enviar a revisión', 'Send for review', 'Enviar para revisão')}</button>
+                <button type="button" onClick={submit} disabled={busy || blockers.some((b) => b !== 'photos_checking') || locked} className={btnPrimary}>{busy ? <LoadingDots /> : tr(lang, 'Enviar a revisión', 'Send for review', 'Enviar para revisão')}</button>
                 <span className="text-[12px] text-ink/50">{tr(lang, 'El equipo revisa el proyecto y te avisa por email.', 'The team reviews the project and lets you know by email.', 'A equipe revisa o projeto e avisa por e-mail.')}</span>
               </div>
             )}
@@ -361,7 +368,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
           <button type="button" onClick={() => go(step - 1)} disabled={step === 0 || busy} className={btnGhost}>{tr(lang, 'Atrás', 'Back', 'Voltar')}</button>
           {sname !== 'review' && (
             <button type="button" onClick={() => go(step + 1)} disabled={busy || locked} className={btnPrimary} data-testid="wizard-next">
-              {busy ? '…' : !project && sname === CREATE_AFTER ? tr(lang, 'Crear y seguir', 'Create and continue', 'Criar e continuar') : tr(lang, 'Guardar y seguir', 'Save and continue', 'Salvar e continuar')}
+              {busy ? <LoadingDots /> : !project && sname === CREATE_AFTER ? tr(lang, 'Crear y seguir', 'Create and continue', 'Criar e continuar') : tr(lang, 'Guardar y seguir', 'Save and continue', 'Salvar e continuar')}
             </button>
           )}
         </div>

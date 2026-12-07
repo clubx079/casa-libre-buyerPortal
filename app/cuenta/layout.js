@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import AccountShell from '@/components/account/AccountShell';
 import { safeReturnPath } from '@/lib/returnPath';
+import LoadingDots from '@/components/LoadingDots';
 
 // The whole account area requires login. While auth resolves we show a spinner;
 // once resolved without a user we open the auth modal and bounce home — and after
@@ -24,7 +25,7 @@ export default function CuentaLayout({ children }) {
     }
   }, [loading, user, openAuth, router]);
 
-  if (loading) return <div className="min-h-screen bg-paper flex items-center justify-center text-ink/40 font-mono text-[13px]">…</div>;
+  if (loading) return <div className="min-h-screen bg-paper flex items-center justify-center text-ink/40 font-mono text-[13px]"><LoadingDots /></div>;
   if (!user) return null;
   return <AccountShell>{children}</AccountShell>;
 }

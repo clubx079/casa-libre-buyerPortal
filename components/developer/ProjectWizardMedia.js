@@ -7,6 +7,7 @@
 import { tr } from '@/lib/i18n';
 import { card, btnGhost, input, label, eyebrow, api, ERR } from '@/components/developer/DevUi';
 import { photoState, reasonText, urlOf, PHOTO_STATE } from '@/lib/devpack/photoCheck';
+import LoadingDots from '@/components/LoadingDots';
 
 const MAX = { photo: 30, render: 20 };
 
@@ -72,7 +73,7 @@ export default function MediaStep({ lang, project, setProject, f, setF, setErr, 
           ))}
           {urls.length < MAX[kind] && (
             <label className={`aspect-[4/3] rounded-[10px] border border-dashed border-ink/30 grid place-items-center text-[12px] text-ink/55 text-center px-1 ${busy ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:bg-ink/5'}`}>
-              {busy ? '…' : `+ ${title}`}
+              {busy ? <LoadingDots /> : `+ ${title}`}
               <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { upload(kind, e.target.files); e.target.value = ''; }} />
             </label>
           )}

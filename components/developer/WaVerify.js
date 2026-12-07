@@ -9,6 +9,7 @@ import { useState } from 'react';
 import WaDeliveryNote from '@/components/WaDeliveryNote';
 import { tr } from '@/lib/i18n';
 import { btnPrimary, input } from './DevUi';
+import LoadingDots from '@/components/LoadingDots';
 
 const errText = (lang, code) => ({
   invalid_phone: tr(lang, 'Ese número no es válido.', "That number isn't valid.", 'Esse número não é válido.'),
@@ -52,7 +53,7 @@ export default function WaVerify({ lang, phone, onProof, testId = 'dev-wa-check'
       {!lp.sent ? (
         <>
           <p className="text-[13px] text-ink/60 mt-1 mb-3">{tr(lang, `Los compradores te van a escribir al ${phone}. Para que les llegue bien, te enviamos un código de 6 dígitos por WhatsApp a ese número.`, `Buyers will message you at ${phone}. To make sure it reaches you, we'll send a 6-digit code on WhatsApp to that number.`, `Os compradores vão te enviar mensagens no ${phone}. Para garantir que chegue, enviaremos um código de 6 dígitos por WhatsApp para esse número.`)}</p>
-          <button type="button" onClick={send} disabled={busy} className={btnPrimary} data-testid={`${testId}-send`}>{busy ? '…' : tr(lang, 'Enviar código por WhatsApp', 'Send code on WhatsApp', 'Enviar código por WhatsApp')}</button>
+          <button type="button" onClick={send} disabled={busy} className={btnPrimary} data-testid={`${testId}-send`}>{busy ? <LoadingDots /> : tr(lang, 'Enviar código por WhatsApp', 'Send code on WhatsApp', 'Enviar código por WhatsApp')}</button>
         </>
       ) : (
         <>
@@ -64,7 +65,7 @@ export default function WaVerify({ lang, phone, onProof, testId = 'dev-wa-check'
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); verify(); } }}
               placeholder={tr(lang, 'Código de 6 dígitos', '6-digit code', 'Código de 6 dígitos')} inputMode="numeric" autoComplete="one-time-code"
               className={`${input} text-center tracking-[0.3em] font-semibold max-w-[220px]`} data-testid={`${testId}-code`} autoFocus />
-            <button type="button" onClick={verify} disabled={busy} className={btnPrimary} data-testid={`${testId}-verify`}>{busy ? '…' : tr(lang, 'Verificar', 'Verify', 'Verificar')}</button>
+            <button type="button" onClick={verify} disabled={busy} className={btnPrimary} data-testid={`${testId}-verify`}>{busy ? <LoadingDots /> : tr(lang, 'Verificar', 'Verify', 'Verificar')}</button>
           </div>
           <button type="button" onClick={send} disabled={busy} className="mt-2 text-[13px] font-medium text-ink/55 hover:text-ink">{tr(lang, 'Reenviar código', 'Resend code', 'Reenviar código')}</button>
         </>

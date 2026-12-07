@@ -13,11 +13,13 @@ import LogoUpload from '@/components/developer/LogoUpload';
 import ConfirmModal from '@/components/ConfirmModal';
 import { toE164 } from '@/lib/whatsappPhone';
 import { COUNTRY } from '@/lib/country';
+import LoadingDots from '@/components/LoadingDots';
+import { changeRows, detailsWithChanges } from '@/lib/devpack/profileChanges';
 
 export default function DeveloperPage() {
   const [lang] = useLang();
   const { loading, data, error, reload } = useDeveloper();
-  if (loading) return <div className="text-ink/40 font-mono text-[13px]">…</div>;
+  if (loading) return <LoadingDots block />;
   if (error || !data) return <div className={`${card} p-6 text-[14px] text-ink/65`}>{ERR(lang, error)}</div>;
   const d = data.developer;
   if (!d) return <RegisterForm lang={lang} onDone={reload} me={data.me} />;
@@ -128,7 +130,7 @@ function RegisterForm({ lang, onDone, existing = null, me = null }) {
         <div><label className={label}>{tr(lang, 'Descripción breve', 'Short description', 'Descrição breve')}</label><textarea className={`${input} min-h-[96px]`} maxLength={600} value={f.about} onChange={set('about')} placeholder={tr(lang, 'Qué tipo de proyectos hacen y dónde.', 'What kind of projects you build and where.', 'Que tipo de projetos vocês fazem e onde.')} /></div>
 
         {err && <p className="text-[13px] text-[#8a2c22]">{err}</p>}
-        <div><button type="submit" disabled={busy} className={btnPrimary}>{busy ? '…' : tr(lang, 'Enviar para revisión', 'Send for review', 'Enviar para revisão')}</button></div>
+        <div><button type="submit" disabled={busy} className={btnPrimary}>{busy ? <LoadingDots /> : tr(lang, 'Enviar para revisión', 'Send for review', 'Enviar para revisão')}</button></div>
       </form>
     </div>
   );
@@ -219,6 +221,7 @@ function Overview({ lang, data, reload }) {
         </div>
       </div>
 
+      <CompanyDetails lang={lang} developer={d} reload={reload} />
       {data.numbers && <SalesNumbers lang={lang} numbers={data.numbers} reload={reload} />}
       <CompanyLogo lang={lang} developer={d} reload={reload} />
 
@@ -249,6 +252,102 @@ function Overview({ lang, data, reload }) {
   );
 }
 
+// ── Company details (approved): shown on the overview with an Edit button. Owner 2026-12-07: an
+// edit goes to the team for approval again (PATCH /api/developer → pending_changes); the account
+// and its projects stay live with the current details until the team approves the changes.
+const DETAIL_LABEL = (lang) => ({
+  brand: tr(lang, 'Nombre comercial', 'Brand name', 'Nome comercial'), legal_name: tr(lang, 'Razón social', 'Legal name', 'Razão social'), tax_id: 'RUC',
+  founded_year: tr(lang, 'Año de fundación', 'Year founded', 'Ano de fundação'), website: tr(lang, 'Sitio web', 'Website', 'Site'),
+  instagram: 'Instagram', facebook: 'Facebook', about: tr(lang, 'Descripción', 'Description', 'Descrição'),
+});
+function CompanyDetails({ lang, developer: d, reload }) {
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [flash, setFlash] = useState('');
+  const L = DETAIL_LABEL(lang);
+  const waiting = changeRows(d);
+  const show = (v) => (v == null || v === '' ? '—' : String(v));
+
+  const open = () => {
+    const x = detailsWithChanges(d);   // start from the waiting changes, if any
+    setF({ brand: x.brand || '', legal: x.legal_name || '', ruc: x.tax_id || '', founded: x.founded_year || '', website: x.website || '', instagram: x.instagram || '', facebook: x.facebook || '', about: x.about || '' });
+    setErr(''); setFlash(''); setEditing(true);
+  };
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = async (e) => {
+    e.preventDefault();
+    if (!f.legal.trim() || !f.brand.trim() || !f.ruc.trim()) { setErr(tr(lang, 'Razón social, nombre comercial y RUC no pueden quedar vacíos.', "Legal name, brand name and tax ID can't be empty.", 'Razão social, nome comercial e RUC não podem ficar vazios.')); return; }
+    setBusy(true); setErr('');
+    const r = await api('/api/developer', { method: 'PATCH', body: { ...f, details: '1', lang } });
+    setBusy(false);
+    if (!r.ok) { setErr(signupErr(lang, r.error, r)); return; }
+    setEditing(false);
+    setFlash(r.developer?.pending_changes
+      ? tr(lang, 'Enviamos tus cambios al equipo para aprobarlos. Tu cuenta y tus proyectos siguen publicados mientras tanto.', 'Your changes were sent to the team for approval. Your account and your projects stay live meanwhile.', 'Suas alterações foram enviadas para aprovação da equipe. Sua conta e seus projetos continuam publicados enquanto isso.')
+      : tr(lang, 'No hay cambios para enviar.', 'There are no changes to send.', 'Não há alterações para enviar.'));
+    reload();
+  };
+
+  const rows = ['brand', 'legal_name', 'tax_id', 'founded_year', 'website', 'instagram', 'facebook'];
+  return (
+    <div className={`${card} p-5 mb-6`} data-testid="dev-details">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold">{tr(lang, 'Datos de tu empresa', 'Your company details', 'Dados da sua empresa')}</span>
+        {!editing && <button type="button" onClick={open} className={btnGhost} data-testid="dev-details-edit">{tr(lang, 'Editar', 'Edit', 'Editar')}</button>}
+      </div>
+
+      {waiting.length > 0 && !editing && (
+        <div className="mt-3 rounded-input border border-[#e7cf9f] bg-[#f6ead2] px-4 py-3 text-[13.5px] text-[#7a5413]" data-testid="dev-details-waiting">
+          <b>{tr(lang, 'Cambios en revisión', 'Changes in review', 'Alterações em revisão')}</b>{d.changes_submitted_at ? ` · ${fmtDate(lang, d.changes_submitted_at)}` : ''}
+          <p className="mt-1">{tr(lang, 'El equipo revisa estos cambios. Mientras tanto tu cuenta y tus proyectos siguen publicados con los datos actuales.', 'The team is reviewing these changes. Meanwhile your account and your projects stay live with the current details.', 'A equipe está revisando estas alterações. Enquanto isso sua conta e seus projetos continuam publicados com os dados atuais.')}</p>
+          <ul className="mt-2 grid gap-1">
+            {waiting.map((w) => <li key={w.field} className="break-words"><span className="font-semibold">{L[w.field]}:</span> {show(w.from)} <span aria-hidden="true">→</span> <b>{show(w.to)}</b></li>)}
+          </ul>
+        </div>
+      )}
+      {!waiting.length && d.changes_note && !editing && (
+        <div className="mt-3 rounded-input bg-[#f5dfdc] text-[#8a2c22] px-4 py-3 text-[13.5px]">
+          <b>{tr(lang, 'El equipo no aprobó tus últimos cambios:', "The team didn't approve your last changes:", 'A equipe não aprovou suas últimas alterações:')}</b> {d.changes_note}
+        </div>
+      )}
+
+      {!editing ? (
+        <>
+          <dl className="mt-3 grid gap-2 text-[14px]">
+            {rows.map((k) => <div key={k} className="grid grid-cols-[130px_1fr] gap-3"><dt className="text-ink/50">{L[k]}</dt><dd className="min-w-0 break-words">{show(d[k])}</dd></div>)}
+            <div className="grid grid-cols-[130px_1fr] gap-3"><dt className="text-ink/50">Email</dt><dd className="min-w-0 break-words">{show(d.contact_email)}</dd></div>
+          </dl>
+          {d.about && <p className="mt-3 text-[13px] text-ink/60 whitespace-pre-line">{d.about}</p>}
+          {flash && <p className="mt-3 text-[13px] text-[#24533a]">{flash}</p>}
+        </>
+      ) : (
+        <form onSubmit={save} className="mt-4 grid gap-4" data-testid="dev-details-form">
+          <p className="text-[13px] text-ink/60">{tr(lang, 'Los cambios se envían al equipo para aprobarlos de nuevo. Tu cuenta y tus proyectos siguen publicados mientras tanto.', 'Changes are sent to the team to approve again. Your account and your projects stay live meanwhile.', 'As alterações são enviadas para a equipe aprovar de novo. Sua conta e seus projetos continuam publicados enquanto isso.')}</p>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div><label className={label}>{L.legal_name}</label><input className={input} value={f.legal} onChange={set('legal')} /></div>
+            <div><label className={label}>{L.brand}</label><input className={input} value={f.brand} onChange={set('brand')} /></div>
+            <div><label className={label}>RUC</label><input className={input} value={f.ruc} onChange={set('ruc')} /></div>
+            <div><label className={label}>{tr(lang, 'Año de fundación (opcional)', 'Year founded (optional)', 'Ano de fundação (opcional)')}</label><input className={input} inputMode="numeric" value={f.founded} onChange={set('founded')} placeholder="2012" /></div>
+          </div>
+          <div><label className={label}>{tr(lang, 'Sitio web (opcional)', 'Website (optional)', 'Site (opcional)')}</label><input className={input} value={f.website} onChange={set('website')} placeholder="https://" /></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><label className={label}>{tr(lang, 'Instagram (opcional)', 'Instagram (optional)', 'Instagram (opcional)')}</label><input className={input} value={f.instagram} onChange={set('instagram')} placeholder="@tuempresa" /></div>
+            <div><label className={label}>{tr(lang, 'Facebook (opcional)', 'Facebook (optional)', 'Facebook (opcional)')}</label><input className={input} value={f.facebook} onChange={set('facebook')} placeholder="https://facebook.com/…" /></div>
+          </div>
+          <div><label className={label}>{tr(lang, 'Descripción breve', 'Short description', 'Descrição breve')}</label><textarea className={`${input} min-h-[96px]`} maxLength={600} value={f.about} onChange={set('about')} /></div>
+          {err && <p className="text-[13px] text-[#8a2c22]">{err}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy} className={btnPrimary} data-testid="dev-details-save">{busy ? <LoadingDots /> : tr(lang, 'Enviar cambios para aprobar', 'Send changes for approval', 'Enviar alterações para aprovação')}</button>
+            <button type="button" onClick={() => setEditing(false)} disabled={busy} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 // ── Company logo (approved developers can change it any time; same AI check as at sign-up)
 function CompanyLogo({ lang, developer, reload }) {
   const [busy, setBusy] = useState(false);
@@ -269,7 +368,7 @@ function CompanyLogo({ lang, developer, reload }) {
     <div className={`${card} p-5 mb-6`} data-testid="dev-logo">
       <div className="font-semibold mb-3">{tr(lang, 'Logo de tu empresa', 'Your company logo', 'Logo da sua empresa')}</div>
       <LogoUpload lang={lang} value={value} onChange={save} />
-      {busy && <p className="mt-2 text-[13px] text-ink/55">…</p>}
+      {busy && <p className="mt-2 text-[13px] text-ink/55"><LoadingDots /></p>}
       {done && !busy && <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, 'Logo actualizado.', 'Logo updated.', 'Logo atualizado.')}</p>}
       {err && <p className="mt-2 text-[13px] text-[#8a2c22]">{err}</p>}
     </div>
@@ -337,7 +436,7 @@ function SalesNumbers({ lang, numbers, reload }) {
       {err && <p className="mt-2 text-[13px] text-[#8a2c22]">{err}</p>}
       <ConfirmModal open={!!askRemove} title={tr(lang, '¿Quitar este número?', 'Remove this number?', 'Remover este número?')}
         message={tr(lang, `${askRemove || ''} deja de recibir consultas de compradores.`, `${askRemove || ''} stops getting buyer enquiries.`, `${askRemove || ''} deixa de receber consultas.`)}
-        confirmLabel={busy ? '…' : tr(lang, 'Sí, quitar', 'Yes, remove', 'Sim, remover')} cancelLabel={tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}
+        confirmLabel={busy ? <LoadingDots /> : tr(lang, 'Sí, quitar', 'Yes, remove', 'Sim, remover')} cancelLabel={tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}
         danger busy={busy} onConfirm={remove} onCancel={() => setAskRemove(null)} />
     </div>
   );

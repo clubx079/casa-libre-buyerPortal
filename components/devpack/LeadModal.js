@@ -12,6 +12,7 @@ import { track } from '@/lib/analytics';
 import { COUNTRY } from '@/lib/country';
 import { waHref } from '@/lib/devpack/view';
 import { DevLogo, WaIcon } from './ui';
+import LoadingDots from '@/components/LoadingDots';
 
 const SAVED = 'cl.projectLead.v1';
 const readSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED) || '{}') || {}; } catch { return {}; } };
@@ -136,7 +137,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
             {err && <p className="text-[13px] text-[#8a2c22]" role="alert">{err}</p>}
             <button type="submit" disabled={busy} className={`flex items-center justify-center gap-2 w-full h-[50px] rounded-pill font-semibold text-[15.5px] disabled:opacity-60 ${kind === 'whatsapp' ? 'text-white active:translate-x-[2px] active:translate-y-[2px]' : 'bg-ink text-paper'}`} style={kind === 'whatsapp' ? { background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' } : undefined}>
               {kind === 'whatsapp' && <WaIcon className="w-[19px] h-[19px]" />}
-              {busy ? '…' : kind === 'whatsapp' ? tr(lang, 'Continuar a WhatsApp', 'Continue to WhatsApp', 'Continuar no WhatsApp') : tr(lang, 'Enviar', 'Send', 'Enviar')}
+              {busy ? <LoadingDots /> : kind === 'whatsapp' ? tr(lang, 'Continuar a WhatsApp', 'Continue to WhatsApp', 'Continuar no WhatsApp') : tr(lang, 'Enviar', 'Send', 'Enviar')}
             </button>
             <p className="text-[11.5px] text-ink/45 leading-snug">
               {tr(lang, 'Usamos tus datos solo para responder sobre este proyecto.', 'We only use your details to reply about this project.', 'Usamos seus dados só para responder sobre este projeto.')}
