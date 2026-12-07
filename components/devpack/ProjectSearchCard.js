@@ -9,6 +9,9 @@ const LOCALE = { es: 'es-PY', en: 'en-US', pt: 'pt-BR' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const projectBadge = (lang) => tr(lang, 'Proyecto', 'Development', 'Lançamento');
+// Roland: sponsored items are always labelled "Patrocinado" ("Sponsored" in EN): the top 3 of a neighbourhood search
+export const sponsoredLabel = (lang) => tr(lang, 'Patrocinado', 'Sponsored', 'Patrocinado');
+const SponsoredPill = ({ lang, className = '' }) => <span className={`inline-block text-[10.5px] font-semibold uppercase tracking-label px-2 py-0.5 rounded-pill bg-card border border-ink/25 text-ink/70 ${className}`}>{sponsoredLabel(lang)}</span>;
 export const projectPrice = (l, lang) => (l.priceFrom != null ? `${tr(lang, 'Desde', 'From', 'A partir de')} ${money(l.priceFrom, l.currency)}` : tr(lang, 'Consultar precio', 'Ask for the price', 'Consultar preço'));
 export const projectPill = (l) => (l.priceFrom != null ? moneyShort(l.priceFrom, l.currency) : 'Proyecto');
 export function projectMeta(l, lang) {
@@ -27,7 +30,7 @@ export function projectPopupHtml(l, lang) {
   return `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" style="display:block;width:220px;text-decoration:none;color:#111">
     ${img}
     <div style="padding:9px 11px 10px">
-      <div style="font:600 10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:rgba(17,17,17,.55)">${esc(projectBadge(lang))}</div>
+      <div style="font:600 10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:rgba(17,17,17,.55)">${esc(projectBadge(lang))}${l.sponsored ? ` · ${esc(sponsoredLabel(lang))}` : ''}</div>
       <div style="font:700 15px 'Space Grotesk',sans-serif;margin-top:2px">${esc(l.name)}</div>
       <div style="font:600 13px 'Space Grotesk',sans-serif;margin-top:2px">${esc(projectPrice(l, lang))}</div>
       <div style="font:400 11px 'Space Grotesk',sans-serif;color:rgba(17,17,17,.55);margin-top:2px">${esc([place(l), projectMeta(l, lang)].filter(Boolean).join(' · '))}</div>
@@ -48,6 +51,7 @@ export default function ProjectSearchCard({ l, lang, hot = false, onEnter, onLea
         <span className="absolute top-2 left-2 text-[10px] font-semibold bg-ink text-paper px-2.5 py-1 rounded-pill z-10">{projectBadge(lang)}</span>
       </div>
       <div className="flex-1 min-w-0 pt-3.5 pb-4 px-4">
+        {l.sponsored && <SponsoredPill lang={lang} className="mb-1" />}
         <div className="text-[17px] font-bold tracking-[-0.02em] line-clamp-1">{l.name}</div>
         <div className="text-[14px] font-semibold mt-[2px] whitespace-nowrap">{projectPrice(l, lang)}</div>
         {place(l) && <div className="text-[13px] font-medium text-ink/70 mt-[3px] line-clamp-1">{place(l)}</div>}
@@ -67,6 +71,7 @@ export function ProjectSearchCardMobile({ l, lang, onOpen }) {
         <span className="absolute top-3 left-3 text-[12px] font-semibold bg-ink text-paper px-3 py-1.5 rounded-pill">{projectBadge(lang)}</span>
       </div>
       <div className="px-4 pt-3.5 pb-4">
+        {l.sponsored && <SponsoredPill lang={lang} className="mb-1.5" />}
         <div className="text-[21px] font-bold tracking-[-0.02em] line-clamp-1">{l.name}</div>
         <div className="text-[15px] font-semibold mt-0.5">{projectPrice(l, lang)}</div>
         {place(l) && <div className="text-[13.5px] font-medium text-ink/70 mt-1 line-clamp-1">{place(l)}</div>}

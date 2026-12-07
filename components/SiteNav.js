@@ -6,9 +6,9 @@ import { COUNTRY } from '@/lib/country';
 import useDevpackVisible from '@/components/devpack/useDevpackVisible';
 
 const NAV = {
-  es: { buy: 'Comprar', rent: 'Alquilar', sell: 'Vender', browse: 'Ver propiedades', presale: 'Proyectos en desarrollo', presaleShort: 'Proyectos' },
-  en: { buy: 'Buy', rent: 'Rent', sell: 'Sell', browse: 'Browse listings', presale: 'New developments', presaleShort: 'Developments' },
-  pt: { buy: 'Comprar', rent: 'Alugar', sell: 'Vender', browse: 'Ver anúncios', presale: 'Lançamentos', presaleShort: 'Lançamentos' },
+  es: { buy: 'Comprar', rent: 'Alquilar', sell: 'Vender', browse: 'Ver propiedades', presale: 'Pre-venta / Proyectos nuevos', presaleShort: 'Pre-venta' },   // Roland's directive wording
+  en: { buy: 'Buy', rent: 'Rent', sell: 'Sell', browse: 'Browse listings', presale: 'Pre-construction / New developments', presaleShort: 'Pre-construction' },
+  pt: { buy: 'Comprar', rent: 'Alugar', sell: 'Vender', browse: 'Ver anúncios', presale: 'Pré-venda / Lançamentos', presaleShort: 'Pré-venda' },
 };
 
 export default function SiteNav() {

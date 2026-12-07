@@ -1,9 +1,16 @@
-// Mobile app: the "Patrocinado" top 3 for a zone search (?zona=<neighborhood or city typed/picked>).
-// Same rotation as the website (lib/devpack/core.js topSponsored + rotationSeed).
+// Mobile app: Roland's zone priority — the up-to-3 developments that sponsor the neighbourhood the
+// buyer searched (?zona=<neighbourhood or city typed/picked>), labelled "Patrocinado" first in the
+// app's list. Same rule and rotation as the website search (lib/devpack/projectSearch.js
+// zoneSponsors + lib/devpack/core.js rotationSeed). The app's other filters can be passed too:
+// &op=&beds=&priceMin=&priceMax= (US$).
+//   → { enabled, zone, projects: [mobileProject + sponsored:true], items: [] }
+//   (items = the old unit-based answer, kept empty for app builds that still read it)
 import { NextResponse } from 'next/server';
-import { isVisible } from '@/lib/devpack/data';
-import { normZone } from '@/lib/devpack/core';
-import { mobileListing } from '@/lib/devpack/mobile';
+import { getLiveProjects, isVisible } from '@/lib/devpack/data';
+import { normZone, rotationSeed } from '@/lib/devpack/core';
+import { zoneSponsors } from '@/lib/devpack/projectSearch';
+import { mobileProject } from '@/lib/devpack/mobile';
+import { getUsdToLocal } from '@/lib/fx';
 import { publicOrigin } from '@/lib/publicOrigin';
 
 export const runtime = 'nodejs';
@@ -13,15 +20,14 @@ const H = { 'Cache-Control': 'private, max-age=60' };
 export async function GET(req) {
   try {
     if (!(await isVisible())) return NextResponse.json({ enabled: false }, { headers: H });
-    const zone = normZone(req.nextUrl.searchParams.get('zona') || '');
-    if (!zone) return NextResponse.json({ enabled: true, zone, items: [] }, { headers: H });
+    const sp = req.nextUrl.searchParams;
+    const zone = normZone(sp.get('zona') || '');
+    if (!zone) return NextResponse.json({ enabled: true, zone, projects: [], items: [] }, { headers: H });
+    const p = Object.fromEntries(['op', 'beds', 'priceMin', 'priceMax', 'stage', 'delivery'].map((k) => [k, sp.get(k) || '']).filter(([, v]) => v));
+    const [projects, rate] = await Promise.all([getLiveProjects(), getUsdToLocal().catch(() => null)]);
+    const top = zoneSponsors(projects, p, { rate, zone, seed: rotationSeed() });
     const origin = publicOrigin(req);
-    // Development units are not ordinary listings any more (lib/devpack/scope.js): no sponsored units in a search.
-    const items = [];
-    return NextResponse.json({
-      enabled: true, zone,
-      items: items.map((l) => ({ ...mobileListing(l, origin), sponsored: true, project: { id: l.newProject.projectId, name: l.newProject.projectName, url: `${origin}${l.newProject.url}` } })),
-    }, { headers: H });
+    return NextResponse.json({ enabled: true, zone, projects: top.map((x) => ({ ...mobileProject(x, origin), sponsored: true })), items: [] }, { headers: H });
   } catch {
     return NextResponse.json({ enabled: false, error: 'failed' }, { status: 500 });
   }

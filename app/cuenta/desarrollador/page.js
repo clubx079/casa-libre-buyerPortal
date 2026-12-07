@@ -377,7 +377,7 @@ function CompanyLogo({ lang, developer, reload }) {
 
 // ── 4. Sales WhatsApp numbers (after the plan is paid): up to plan.maxWhatsapp, each confirmed by a
 // WhatsApp code (or the account's own verified WhatsApp). Over the limit after a downgrade: kept,
-// and buyer enquiries always go to the first number (no rotation, owner 2026-12-07).
+// and buyer enquiries take turns between the numbers the plan allows (Roland: round robin).
 function SalesNumbers({ lang, numbers, reload }) {
   const [adding, setAdding] = useState(false);
   const [replacing, setReplacing] = useState(null);   // the number being changed ("Change number")
@@ -409,16 +409,18 @@ function SalesNumbers({ lang, numbers, reload }) {
         <span className="font-semibold">{tr(lang, 'Números de WhatsApp de ventas', 'Sales WhatsApp numbers', 'Números de WhatsApp de vendas')}</span>
         {numbers.live && <span className="text-[12.5px] text-ink/55">{tr(lang, `Tu plan incluye ${numbers.max}`, `Your plan includes ${numbers.max}`, `Seu plano inclui ${numbers.max}`)}</span>}
       </div>
-      <p className="text-[12.5px] text-ink/55 mt-1">{tr(lang, 'Las consultas de los compradores llegan al primer número.', 'Buyer enquiries go to the first number.', 'As consultas dos compradores chegam ao primeiro número.')}</p>
+      <p className="text-[12.5px] text-ink/55 mt-1">{tr(lang, 'Las consultas de los compradores se reparten entre tus números, una a cada número por turno.', 'Buyer enquiries are shared between your numbers, one number after the other.', 'As consultas dos compradores são divididas entre seus números, um número de cada vez.')}</p>
       <ul className="mt-3 grid gap-2">
         {list.map((n) => (
           <li key={n.phone} className="flex flex-wrap items-center gap-3 rounded-input border border-ink/15 px-3.5 py-2.5">
             <span className="font-mono text-[14px]">{n.phone}</span>
+            {!n.inRotation && <Pill tone="warn">{tr(lang, 'No recibe consultas', 'Gets no enquiries', 'Não recebe consultas')}</Pill>}
             <button type="button" onClick={() => { setErr(''); setReplacing(n.phone); setAdding(true); setPhone(''); }} disabled={busy} className="ml-auto text-[13px] font-semibold underline underline-offset-4">{tr(lang, 'Cambiar', 'Change', 'Trocar')}</button>
             {list.length > 1 && <button type="button" onClick={() => { setErr(''); setAskRemove(n.phone); }} disabled={busy} className="text-[13px] font-semibold text-[#8a2c22] underline underline-offset-4">{tr(lang, 'Quitar', 'Remove', 'Remover')}</button>}
           </li>
         ))}
       </ul>
+      {numbers.over > 0 && <p className="mt-2 text-[12.5px] text-[#7a5413]">{tr(lang, 'Tu plan actual permite menos números: los marcados se guardan pero no reciben consultas. Mejorá tu plan para usarlos.', 'Your current plan allows fewer numbers: the marked ones are kept but get no enquiries. Upgrade your plan to use them.', 'Seu plano atual permite menos números: os marcados ficam guardados mas não recebem consultas. Melhore seu plano para usá-los.')}</p>}
       {numbers.canAdd && numbers.live && !adding && <button type="button" onClick={() => { setErr(''); setReplacing(null); setAdding(true); }} className="mt-3 text-[13px] font-semibold underline underline-offset-4">{tr(lang, '+ Agregar un número', '+ Add a number', '+ Adicionar um número')}</button>}
       {adding && (
         <div className="mt-3">

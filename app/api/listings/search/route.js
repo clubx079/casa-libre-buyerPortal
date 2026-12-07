@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { searchListings } from '@/lib/marketplace';
 import { withSellerPhotosPage } from '@/lib/sellerPhotos';
-import { getLiveProjects } from '@/lib/devpack/data';
+import { getLiveProjects, searchZoneOf as zoneOf } from '@/lib/devpack/data';
+import { rotationSeed } from '@/lib/devpack/core';
 import { isProjectsType, searchProjects } from '@/lib/devpack/projectSearch';
 import { getUsdToLocal } from '@/lib/fx';
 
@@ -33,7 +34,7 @@ export async function POST(req) {
   // Type "Proyectos en desarrollo": the developments themselves (lib/devpack/projectSearch.js)
   if (isProjectsType(p.type)) {
     const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);
-    return NextResponse.json(searchProjects(projects, p, { rate }));
+    return NextResponse.json(searchProjects(projects, p, { rate, zone: await zoneOf(p), seed: rotationSeed() }));
   }
   // seller_photo (the owner's approved profile photo) is attached after the cache.
   const r = await withSellerPhotosPage(await cachedSearch(JSON.stringify(p), p));

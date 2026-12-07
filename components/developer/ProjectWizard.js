@@ -338,7 +338,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
             <div className={`${card} p-5`}>
               <div className={eyebrow}>{tr(lang, 'WhatsApp de ventas', 'Sales WhatsApp', 'WhatsApp de vendas')}</div>
               <div className="font-mono text-[14px] mt-2">{numbers.length ? numbers.join(' · ') : '—'}</div>
-              <p className="text-[12px] text-ink/50 mt-1">{tr(lang, 'Las consultas llegan a tu primer número. Los números se gestionan en el ', 'Enquiries go to your first number. Numbers are managed in the ', 'As consultas chegam ao seu primeiro número. Os números são gerenciados no ')}<Link href="/cuenta/desarrollador" className="underline font-semibold">{tr(lang, 'resumen de desarrollador', 'developer overview', 'resumo do desenvolvedor')}</Link>.</p>
+              <p className="text-[12px] text-ink/50 mt-1">{tr(lang, 'Las consultas se reparten entre tus números por turno. Los números se gestionan en el ', 'Enquiries are shared between your numbers in turn. Numbers are managed in the ', 'As consultas são divididas entre seus números por vez. Os números são gerenciados no ')}<Link href="/cuenta/desarrollador" className="underline font-semibold">{tr(lang, 'resumen de desarrollador', 'developer overview', 'resumo do desenvolvedor')}</Link>.</p>
             </div>
 
             {shownBlockers.length > 0 && project.status === 'draft' && (
