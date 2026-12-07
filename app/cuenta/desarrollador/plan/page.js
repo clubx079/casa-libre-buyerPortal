@@ -116,14 +116,13 @@ function Checkout({ lang, data, savedCard, onDone }) {
   const soon = (p) => p.comingSoon || !p.active;
 
   const STEPS = [
-    { key: 'plan', label: tr(lang, 'Plan', 'Plan', 'Plano') },
-    { key: 'term', label: tr(lang, 'Plazo', 'Term', 'Prazo') },
+    { key: 'plan', label: tr(lang, 'Plan y plazo', 'Plan and term', 'Plano e prazo') },
     ...(plan.zones > 0 ? [{ key: 'zone', label: tr(lang, 'Zona', 'Zone', 'Zona') }] : []),
     { key: 'coupon', label: tr(lang, 'Cupón', 'Coupon', 'Cupom') },
     { key: 'pay', label: tr(lang, 'Pago', 'Payment', 'Pagamento') },
   ];
   const at = Math.max(0, STEPS.findIndex((s) => s.key === step));
-  const stepOk = { plan: !soon(plan), term: true, zone: !!zone, coupon: !coupon || q.valid, pay: true };
+  const stepOk = { plan: !soon(plan), zone: !!zone, coupon: !coupon || q.valid, pay: true };
   const reachable = (i) => STEPS.slice(0, i).every((x) => stepOk[x.key]);
   const go = (i) => { setErr(''); setPay(null); setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, i))].key); };
   const back = () => go(at - 1);
@@ -208,11 +207,25 @@ function Checkout({ lang, data, savedCard, onDone }) {
         <div>
           {step === 'plan' && (
             <div className={`${card} p-5`}>
-              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '1. Elegí tu plan', '1. Choose your plan', '1. Escolha seu plano')}</h2>
-              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Precio de lista por mes. En el paso siguiente elegís cuánto tiempo: 1 mes, 6 meses o 12 meses.', 'List price per month. In the next step you choose how long: 1 month, 6 months or 12 months.', 'Preço de tabela por mês. No próximo passo você escolhe por quanto tempo: 1 mês, 6 meses ou 12 meses.')}</p>
+              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '1. Elegí tu plan y el plazo', '1. Choose your plan and term', '1. Escolha seu plano e o prazo')}</h2>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Mensual se cobra mes a mes. 6 y 12 meses se pagan por adelantado, con descuento, y se renuevan por el mismo plazo.', 'Monthly is charged month by month. 6 and 12 months are paid up front, with a discount, and renew for the same term.', 'Mensal é cobrado mês a mês. 6 e 12 meses são pagos adiantado, com desconto, e renovam pelo mesmo prazo.')}</p>
+              {/* the term (owner 2026-12-07: on the first page, with the plans) */}
+              <div role="radiogroup" aria-label={tr(lang, 'Plazo', 'Term', 'Prazo')} className="mb-4 inline-flex flex-wrap gap-1 rounded-full border border-ink/20 p-1">
+                {PREPAY.map((t) => {
+                  const on = months === t.months;
+                  return (
+                    <button type="button" role="radio" aria-checked={on} key={t.months} onClick={() => setMonths(t.months)}
+                      className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold ${on ? 'bg-ink text-paper' : 'text-ink/70 hover:bg-ink/5'}`}>
+                      {termLabel(lang, t)}
+                      {t.pct ? <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${on ? 'bg-paper text-ink' : 'bg-[#dcefe3] text-[#24533a]'}`}>−{t.pct}%</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
               <div className="grid md:grid-cols-3 gap-3">
                 {PLANS.map((p) => {
                   const on = p.code === planCode;
+                  const tq = quote(p, prepay, '', null);
                   return (
                     <button type="button" key={p.code} disabled={soon(p)} onClick={() => setPlanCode(p.code)}
                       className={`text-left rounded-card border p-4 flex flex-col ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
@@ -220,7 +233,13 @@ function Checkout({ lang, data, savedCard, onDone }) {
                         <span className="font-bold text-[18px] tracking-head">{p.name}</span>
                         {soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill> : p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
                       </div>
-                      <div className="mt-2"><span className="text-[26px] font-bold tracking-head">US${p.priceUsd}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span></div>
+                      <div className="mt-2">
+                        {tq.termPrice < p.priceUsd && <span className="mr-1.5 text-[15px] text-ink/40 line-through">{usd(p.priceUsd)}</span>}
+                        <span className="text-[26px] font-bold tracking-head">{usd(tq.termPrice)}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span>
+                      </div>
+                      <div className="text-[12.5px] font-semibold text-ink/70">{tq.upfront
+                        ? tr(lang, `${usd(tq.today)} por adelantado por ${prepay.months} meses`, `${usd(tq.today)} up front for ${prepay.months} months`, `${usd(tq.today)} adiantado por ${prepay.months} meses`)
+                        : tr(lang, 'Cobro mensual', 'Charged monthly', 'Cobrança mensal')}</div>
                       <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
                       <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
                         <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
@@ -229,33 +248,6 @@ function Checkout({ lang, data, savedCard, onDone }) {
                       <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid content-start gap-1.5 flex-1">
                         {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
                       </ul>
-                    </button>
-                  );
-                })}
-              </div>
-              {nav}
-            </div>
-          )}
-
-          {step === 'term' && (
-            <div className={`${card} p-5`}>
-              <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '2. Elegí el plazo', '2. Choose the term', '2. Escolha o prazo')}</h2>
-              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Mensual se cobra mes a mes. 6 y 12 meses se pagan por adelantado, con descuento, y se renuevan por el mismo plazo.', 'Monthly is charged month by month. 6 and 12 months are paid up front, with a discount, and renew for the same term.', 'Mensal é cobrado mês a mês. 6 e 12 meses são pagos adiantado, com desconto, e renovam pelo mesmo prazo.')}</p>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {PREPAY.map((p) => {
-                  const tq = quote(plan, p, '', null);
-                  const on = months === p.months;
-                  return (
-                    <button type="button" key={p.months} onClick={() => setMonths(p.months)}
-                      className={`text-left rounded-card border p-4 ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[16px]">{termLabel(lang, p)}</span>
-                        {p.pct ? <Pill tone="ok">−{p.pct}%</Pill> : null}
-                      </div>
-                      <div className="mt-2 text-[20px] font-bold tracking-head">{usd(tq.termPrice)}<span className="text-[12px] font-normal text-ink/55">/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
-                      <div className="mt-1 text-[12.5px] text-ink/60">{tq.upfront
-                        ? tr(lang, `${usd(tq.today)} por adelantado por ${p.months} meses`, `${usd(tq.today)} up front for ${p.months} months`, `${usd(tq.today)} adiantado por ${p.months} meses`)
-                        : tr(lang, `Cobro mensual · mínimo ${tq.commitMonths} ${tq.commitMonths === 1 ? 'mes' : 'meses'}`, `Charged monthly · ${tq.commitMonths}-month minimum`, `Cobrança mensal · mínimo ${tq.commitMonths} ${tq.commitMonths === 1 ? 'mês' : 'meses'}`)}</div>
                     </button>
                   );
                 })}
@@ -284,7 +276,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
               {coupon && q.coupon && <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% los primeros ${FOUNDING.months} meses.`, `${FOUNDING.code} applied: ${FOUNDING.pct}% off the first ${FOUNDING.months} months.`, `${FOUNDING.code} aplicado: ${FOUNDING.pct}% nos primeiros ${FOUNDING.months} meses.`)}</p>}
               {couponErr && (
                 <div className="mt-2 text-[13px] text-[#8a2c22]">{couponErr}
-                  {q.error === 'needsTerm' && <button type="button" onClick={() => setStep('term')} className="ml-2 underline font-semibold">{tr(lang, 'Cambiar el plazo', 'Change the term', 'Mudar o prazo')}</button>}
+                  {q.error === 'needsTerm' && <button type="button" onClick={() => setStep('plan')} className="ml-2 underline font-semibold">{tr(lang, 'Cambiar el plazo', 'Change the term', 'Mudar o prazo')}</button>}
                 </div>
               )}
               {FOUNDING.active && <p className="mt-3 text-[12px] text-ink/50">{tr(lang,
@@ -315,7 +307,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
           )}
         </div>
 
-        <Summary lang={lang} plan={plan} prepay={prepay} q={q} founding={FOUNDING} zone={zone} zoneCity={zoneCity} onEdit={busy ? null : (k) => { setErr(''); setPay(null); setStep(k); }} />
+        <Summary lang={lang} plan={plan} prepay={prepay} q={q} founding={FOUNDING} zone={zone} zoneCity={zoneCity} onEdit={busy ? null : (k) => { setErr(''); setPay(null); setStep(k === 'term' ? 'plan' : k); }} />
       </div>
     </div>
   );
