@@ -17,7 +17,7 @@ import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
 import { STAGES, moneyShort, deliveryLabel } from '@/lib/devpack/view';
 import { checkProjectLimit } from '@/lib/devpack/core';
-import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, submitBlockers, planGate } from '@/lib/devpack/projectWizard';
+import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, planGate } from '@/lib/devpack/projectWizard';
 import { photoSummary } from '@/lib/devpack/photoCheck';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, ReviewPill, api, ERR } from '@/components/developer/DevUi';
 import LocationStep from '@/components/developer/ProjectWizardLocation';
@@ -196,7 +196,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
   };
 
   const go = async (i) => {
-    if (i === step || !stepReachable(i, project)) return;
+    if (!canGo(step, i, project)) return;
     // forward: the current step must be valid and saved; back: saved when valid, else kept here
     const ok = await saveStep();
     if (!ok && i > step) return;

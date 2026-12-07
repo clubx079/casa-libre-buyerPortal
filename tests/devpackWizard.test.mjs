@@ -2,7 +2,7 @@
 // location input, the plan gate, and the AI photo check states (lib/devpack/photoCheck.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, submitBlockers, planGate, isResubmission } from '../lib/devpack/projectWizard.js';
+import { STEPS, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, planGate, isResubmission } from '../lib/devpack/projectWizard.js';
 import { parseProject } from '../lib/devpack/projectInput.js';
 import { projectView } from '../lib/devpack/view.js';
 import {
@@ -42,6 +42,18 @@ test('stepDone: a rejected photo still counts as uploaded (the review step block
 test('stepReachable: before the project exists only basics + location', () => {
   assert.deepEqual(STEPS.map((_, i) => stepReachable(i, null)), [true, true, false, false, false, false]);
   assert.ok(STEPS.every((_, i) => stepReachable(i, DRAFT)));
+});
+
+test('canGo: "Create and continue" on location moves on (the project is created on the way)', () => {
+  const loc = STEPS.indexOf('location');
+  assert.ok(canGo(loc, loc + 1, null), 'location → photos with no project yet must run the create');
+  assert.ok(canGo(0, 1, null));
+  assert.ok(canGo(1, 0, null));
+  assert.ok(!canGo(0, 2, null), 'basics cannot jump past location');
+  assert.ok(!canGo(loc, loc + 2, null));
+  assert.ok(!canGo(loc, loc, null));
+  assert.ok(canGo(loc, 4, DRAFT));
+  assert.ok(canGo(5, 0, DRAFT));
 });
 
 test('stepErrors: basics, location from the picker, details', () => {
