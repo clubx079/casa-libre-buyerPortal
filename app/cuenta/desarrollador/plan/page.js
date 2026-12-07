@@ -19,7 +19,7 @@ import { quote, scheduleRanges, usd } from '@/lib/devPricing';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, Modal, useDeveloper, api, ERR, fmtDate } from '@/components/developer/DevUi';
 import DevCardPayment from '@/components/developer/DevCardPayment';
 import LoadingDots from '@/components/LoadingDots';
-import AddressAutocomplete from '@/components/AddressAutocomplete';
+import LocationStep from '@/components/developer/ProjectWizardLocation';
 
 const PAID = ['active', 'past_due', 'canceling'];
 const termLabel = (lang, p) => (p.months === 1 ? tr(lang, 'Mensual', 'Monthly', 'Mensal') : tr(lang, `${p.months} meses`, `${p.months} months`, `${p.months} meses`));
@@ -132,7 +132,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
   const next = () => {
     setErr('');
     if (step === 'plan' && soon(plan)) return;
-    if (step === 'zone' && !zone) { setErr(tr(lang, 'Buscá tu zona y elegila de la lista.', 'Search for your zone and pick it from the list.', 'Busque sua zona e escolha na lista.')); return; }
+    if (step === 'zone' && !zone) { setErr(tr(lang, 'Buscá tu zona y elegila de la lista de Google, o escribí el barrio y la ciudad.', 'Search for your zone and pick it from the Google list, or type the neighbourhood and city.', 'Busque sua zona e escolha na lista do Google, ou digite o bairro e a cidade.')); return; }
     if (step === 'coupon') {
       const typed = couponText.trim().toUpperCase();
       setCoupon(typed);
@@ -267,7 +267,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
           {step === 'zone' && (
             <div className={`${card} p-5`}>
               <h2 className="text-[20px] font-bold tracking-head">{tr(lang, `${at + 1}. Tu zona patrocinada`, `${at + 1}. Your sponsored zone`, `${at + 1}. Sua zona patrocinada`)}</h2>
-              <ZoneFields lang={lang} zone={zone} zoneCity={zoneCity} onPick={(z, c) => { setZone(z); setZoneCity(c); setErr(''); }} />
+              <ZoneFields lang={lang} zone={zone} zoneCity={zoneCity} error={!!err} onPick={(z, c) => { setZone(z); setZoneCity(c); setErr(''); }} />
               {err && <p className="mt-3 text-[13px] text-[#8a2c22]">{err}</p>}
               {nav}
             </div>
@@ -361,21 +361,24 @@ function Summary({ lang, plan, prepay, q, founding, zone, zoneCity, onEdit }) {
   );
 }
 
-// The sponsored zone, picked with the same Google Places search the site uses (the barrio Google
-// gives = what a buyer's zone search matches; the city when Google has no barrio for the spot).
-function ZoneFields({ lang, zone, zoneCity, onPick, disabled }) {
-  const [text, setText] = useState(zone ? `${zone}${zoneCity ? `, ${zoneCity}` : ''}` : '');
+// The sponsored zone, picked exactly like a project's location (components/developer/
+// ProjectWizardLocation.js): Google address search → neighbourhood + city (editable) → pin you can
+// adjust on the map. The neighbourhood is the zone (what a buyer's zone search matches); with no
+// neighbourhood the city is the zone.
+function ZoneFields({ lang, zone, zoneCity, onPick, disabled, error = false }) {
+  const [f, setF] = useState(() => ({
+    addressText: zone ? `${zone}${zoneCity ? `, ${zoneCity}` : ''}` : '', street: '',
+    zone: zoneCity ? zone : '', city: zoneCity || zone || '', lat: '', lng: '', pinSource: '',
+  }));
+  useEffect(() => {
+    const z = String(f.zone || '').trim() || String(f.city || '').trim();
+    onPick(z, String(f.zone || '').trim() ? String(f.city || '').trim() : '');
+  }, [f.zone, f.city]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const errors = error ? (f.city || f.zone ? ['zone'] : ['address']) : [];
   return (
-    <div className="mt-3">
-      <label className={label}>{tr(lang, 'Buscá el barrio o la zona', 'Search for the neighbourhood or area', 'Busque o bairro ou a zona')}</label>
-      {disabled ? <div className={`${input} opacity-60`}>{text}</div> : (
-        <AddressAutocomplete value={text} onChange={setText} className={input}
-          placeholder={tr(lang, 'Ej.: Villa Morra, Asunción', 'e.g. Villa Morra, Asunción', 'Ex.: Villa Morra, Asunción')}
-          onSelect={(p) => { const z = p.neighborhood || p.city || ''; onPick(z, z === p.city ? '' : p.city || ''); }} />
-      )}
-      {zone
-        ? <p className="mt-2 text-[13px] text-[#24533a]">{tr(lang, `Zona elegida: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Chosen zone: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Zona escolhida: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`)}</p>
-        : <p className="mt-2 text-[12px] text-ink/50">{tr(lang, 'Escribí y elegí una opción de la lista de Google.', 'Type and pick an option from the Google list.', 'Digite e escolha uma opção da lista do Google.')}</p>}
+    <div className={`mt-3 ${disabled ? 'pointer-events-none opacity-60' : ''}`}>
+      <LocationStep lang={lang} f={f} setF={setF} errors={errors} kind="zone" />
+      {zone && <p className="mt-3 text-[13px] text-[#24533a]">{tr(lang, `Tu zona patrocinada: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Your sponsored zone: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`, `Sua zona patrocinada: ${zone}${zoneCity ? `, ${zoneCity}` : ''}`)}</p>}
       <p className="mt-2.5 text-[12px] text-ink/50">{tr(lang, 'Cuando alguien busca esa zona, tus proyectos salen entre los 3 primeros como «Patrocinado». Hay lugar para 3 desarrolladores por zona.', 'When someone searches that zone, your projects show in the top 3 as "Sponsored". There is room for 3 developers per zone.', 'Quando alguém busca essa zona, seus projetos aparecem entre os 3 primeiros como «Patrocinado». Há lugar para 3 incorporadoras por zona.')}</p>
     </div>
   );

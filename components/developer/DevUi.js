@@ -29,14 +29,49 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   } catch { return { ok: false, status: 0, error: 'network' }; }
 }
 
+// A field code from the server / CSV (m2, precio, priceTo…) → words a developer understands.
+const FIELD_WORDS = {
+  name: ['el nombre del proyecto', 'the project name', 'o nome do projeto'],
+  zone: ['el barrio', 'the neighbourhood', 'o bairro'],
+  city: ['la ciudad', 'the city', 'a cidade'],
+  address: ['la dirección', 'the address', 'o endereço'],
+  location: ['la ubicación en el mapa', 'the location on the map', 'a localização no mapa'],
+  stage: ['la etapa del proyecto', 'the project stage', 'a etapa do projeto'],
+  delivery: ['la fecha de entrega (mes y año)', 'the delivery date (month and year)', 'a data de entrega (mês e ano)'],
+  priceFrom: ['el precio «desde»', 'the "price from"', 'o preço «a partir de»'],
+  priceTo: ['el precio «hasta» (tiene que ser mayor que «desde»)', 'the "price to" (it must be higher than "price from")', 'o preço «até» (tem que ser maior que «a partir de»)'],
+  description: ['la descripción', 'the description', 'a descrição'],
+  floors: ['la cantidad de pisos (número entero)', 'the number of floors (a whole number)', 'o número de andares (número inteiro)'],
+  totalUnits: ['el total de unidades (número entero)', 'the total number of units (a whole number)', 'o total de unidades (número inteiro)'],
+  video: ['el link del video (YouTube o Vimeo)', 'the video link (YouTube or Vimeo)', 'o link do vídeo (YouTube ou Vimeo)'],
+  tipo: ['el tipo de unidad', 'the unit type', 'o tipo de unidade'],
+  dormitorios: ['los dormitorios (0 a 20)', 'the bedrooms (0 to 20)', 'os quartos (0 a 20)'],
+  'baños': ['los baños (1 a 20)', 'the bathrooms (1 to 20)', 'os banheiros (1 a 20)'],
+  m2: ['la superficie en m² (mayor que 0)', 'the size in m² (more than 0)', 'a área em m² (maior que 0)'],
+  precio: ['el precio (mayor que 0)', 'the price (more than 0)', 'o preço (maior que 0)'],
+  disponibilidad: ['la disponibilidad (disponible, reservada o vendida)', 'the availability (available, reserved or sold)', 'a disponibilidade (disponível, reservada ou vendida)'],
+  photos: ['las fotos', 'the photos', 'as fotos'],
+  photos_checking: ['que terminemos de revisar las fotos', 'the photos to finish being checked', 'que terminemos de revisar as fotos'],
+  photos_rejected: ['cambiar las fotos rechazadas', 'replacing the rejected photos', 'trocar as fotos rejeitadas'],
+  units: ['al menos una unidad', 'at least one unit', 'pelo menos uma unidade'],
+};
+export const fieldWords = (lang, k) => (FIELD_WORDS[k] ? tr(lang, ...FIELD_WORDS[k]) : k);
+// "a, b and c" in the visitor's language
+export const wordList = (lang, keys = []) => {
+  const w = [...new Set(keys)].map((k) => fieldWords(lang, k));
+  if (w.length < 2) return w.join('');
+  const and = tr(lang, ' y ', ' and ', ' e ');
+  return `${w.slice(0, -1).join(', ')}${and}${w[w.length - 1]}`;
+};
+
 export const ERR = (lang, code, x = {}) => ({
   missing_fields: tr(lang, 'Faltan datos obligatorios.', 'Required details are missing.', 'Faltam dados obrigatórios.'),
   not_approved: tr(lang, 'Tu cuenta de desarrollador todavía no está aprobada.', 'Your developer account is not approved yet.', 'Sua conta ainda não foi aprovada.'),
   no_plan: tr(lang, 'Primero elegí un plan.', 'Choose a plan first.', 'Primeiro escolha um plano.'),
   project_limit: tr(lang, `Llegaste al límite de ${x.limit} proyectos de tu plan.`, `You reached your plan's ${x.limit}-project limit.`, `Você atingiu o limite de ${x.limit} projetos do seu plano.`),
   unit_limit: tr(lang, `Tu plan permite ${x.limit} unidades por proyecto (te quedan ${x.left}).`, `Your plan allows ${x.limit} units per project (${x.left} left).`, `Seu plano permite ${x.limit} unidades por projeto (restam ${x.left}).`),
-  invalid: tr(lang, `Revisá: ${(x.fields || []).join(', ')}.`, `Check: ${(x.fields || []).join(', ')}.`, `Verifique: ${(x.fields || []).join(', ')}.`),
-  incomplete: tr(lang, `Falta: ${(x.missing || []).join(', ')}.`, `Missing: ${(x.missing || []).join(', ')}.`, `Falta: ${(x.missing || []).join(', ')}.`),
+  invalid: tr(lang, `Revisá ${wordList(lang, x.fields)}.`, `Please check ${wordList(lang, x.fields)}.`, `Verifique ${wordList(lang, x.fields)}.`),
+  incomplete: tr(lang, `Todavía falta ${wordList(lang, x.missing)}.`, `Still missing: ${wordList(lang, x.missing)}.`, `Ainda falta ${wordList(lang, x.missing)}.`),
   bad_type: tr(lang, 'Ese tipo de archivo no se acepta.', 'That file type is not accepted.', 'Esse tipo de arquivo não é aceito.'),
   too_big: tr(lang, 'El archivo es demasiado grande.', 'The file is too large.', 'O arquivo é grande demais.'),
   min_term: tr(lang, 'Todavía no termina tu plazo mínimo.', 'Your minimum term has not ended yet.', 'Seu prazo mínimo ainda não terminou.'),

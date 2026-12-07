@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { tr } from '@/lib/i18n';
 import { AVAILABILITY, money } from '@/lib/devpack/view';
 import { parseUnitsCsv, csvTemplateHref, CSV_COLUMNS } from '@/lib/devCsv';
-import { card, btnPrimary, btnGhost, eyebrow, api, ERR } from '@/components/developer/DevUi';
+import { card, btnPrimary, btnGhost, eyebrow, input, label, api, ERR, wordList } from '@/components/developer/DevUi';
 import LoadingDots from '@/components/LoadingDots';
 
 const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', availability: 'available' };
@@ -22,6 +22,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState('');
   const [adding, setAdding] = useState(null);
+  const [badNew, setBadNew] = useState([]);   // fields of the new unit to fix (highlighted)
   const [csv, setCsv] = useState(null); // { name, error, rows }
   const [flash, setFlash] = useState('');
   const load = async () => {
@@ -40,13 +41,26 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
   const post = async (list) => {
     setErr('');
     const r = await api(`/api/developer/projects/${project.id}/units`, { method: 'POST', body: { units: list } });
-    if (!r.ok) { setErr(r.error === 'invalid_units' ? ERR(lang, 'invalid', { fields: (r.rows || []).flatMap((x) => x.errors) }) : ERR(lang, r.error, r)); return false; }
+    if (!r.ok) {
+      const fields = (r.rows || []).flatMap((x) => x.errors);
+      if (r.error === 'invalid_units') setBadNew(fields);
+      setErr(r.error === 'invalid_units' ? ERR(lang, 'invalid', { fields }) : ERR(lang, r.error, r));
+      return false;
+    }
     await load(); return r.created.length;
   };
   const saveNew = async () => {
-    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(adding.m2), price: Number(String(adding.price).replace(/\D/g, '')), availability: adding.availability };
-    if (!u.type || !(u.m2 > 0) || !(u.price > 0) || room <= 0) { setErr(ERR(lang, 'invalid', { fields: ['m2', 'precio'] })); return; }
-    if (await post([u])) { setAdding(null); setFlash(tr(lang, 'Unidad agregada.', 'Unit added.', 'Unidade adicionada.')); }
+    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: Number(String(adding.price).replace(/\D/g, '')), availability: adding.availability };
+    if (room <= 0) { setErr(ERR(lang, 'unit_limit', { limit: maxUnits, left: 0 })); return; }
+    const bad = [];
+    if (!u.type) bad.push('tipo');
+    if (String(adding.beds).trim() === '' || !Number.isInteger(u.beds) || u.beds < 0 || u.beds > 20) bad.push('dormitorios');
+    if (!Number.isInteger(u.baths) || u.baths < 1 || u.baths > 20) bad.push('baños');
+    if (!(u.m2 > 0 && u.m2 < 100000)) bad.push('m2');
+    if (!(u.price > 0)) bad.push('precio');
+    setBadNew(bad);
+    if (bad.length) { setErr(ERR(lang, 'invalid', { fields: bad })); return; }
+    if (await post([u])) { setAdding(null); setBadNew([]); setErr(''); setFlash(tr(lang, 'Unidad agregada.', 'Unit added.', 'Unidade adicionada.')); }
   };
   const setAvailability = async (u, availability) => {
     const r = await api(`/api/developer/units/${u.id}`, { method: 'PATCH', body: { availability } });
@@ -101,27 +115,42 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                   <td className={cell}><button onClick={() => removeUnit(u)} aria-label={tr(lang, 'Borrar', 'Delete', 'Excluir')} className="w-7 h-7 rounded-pill text-ink/40 hover:bg-ink/5">×</button></td>
                 </tr>
               ))}
-              {adding && (
-                <tr className="border-t border-ink/10 bg-bone/60">
-                  <td className={cell}><div className="flex gap-1"><input className={`${small} w-16`} value={adding.label} onChange={(e) => setAdding({ ...adding, label: e.target.value })} placeholder="A-101" /><input className={small} value={adding.type} onChange={(e) => setAdding({ ...adding, type: e.target.value })} /></div></td>
-                  <td className={cell}><input className={`${small} w-14`} inputMode="numeric" value={adding.beds} onChange={(e) => setAdding({ ...adding, beds: e.target.value })} /></td>
-                  <td className={cell}><input className={`${small} w-14`} inputMode="numeric" value={adding.baths} onChange={(e) => setAdding({ ...adding, baths: e.target.value })} /></td>
-                  <td className={cell}><input className={`${small} w-16`} inputMode="numeric" value={adding.m2} onChange={(e) => setAdding({ ...adding, m2: e.target.value })} placeholder="m²" /></td>
-                  <td className={cell}><input className={`${small} w-32`} inputMode="numeric" value={adding.price} onChange={(e) => setAdding({ ...adding, price: e.target.value })} placeholder={project.currency || 'Gs.'} /></td>
-                  <td className={cell}>
-                    <div className="flex items-center gap-1.5">
-                      <select className={`${small} w-[110px]`} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
-                      <button onClick={saveNew} className="px-3 py-1.5 rounded-pill bg-ink text-paper text-[12px] font-semibold">{tr(lang, 'Agregar', 'Add', 'Adicionar')}</button>
-                      <button onClick={() => setAdding(null)} aria-label={tr(lang, 'Cancelar', 'Cancel', 'Cancelar')} className="w-7 h-7 rounded-pill text-ink/50 hover:bg-ink/5">×</button>
-                    </div>
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
+        {units.length === 0 && !adding && <p className="px-4 py-4 border-t border-ink/10 text-[13px] text-ink/50">{tr(lang, 'Todavía no hay unidades.', 'No units yet.', 'Ainda não há unidades.')}</p>}
+        {adding && (
+          <div className="px-4 py-4 border-t border-ink/10 bg-bone/60">
+            <div className="font-semibold text-[14px] mb-3">{tr(lang, 'Nueva unidad', 'New unit', 'Nova unidade')}</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                ['label', tr(lang, 'Unidad (opcional)', 'Unit (optional)', 'Unidade (opcional)'), { placeholder: 'A-101' }],
+                ['type', tr(lang, 'Tipo', 'Type', 'Tipo'), { list: 'cl-unit-types', bad: 'tipo' }],
+                ['beds', tr(lang, 'Dormitorios (0 = mono)', 'Bedrooms (0 = studio)', 'Quartos (0 = studio)'), { inputMode: 'numeric', bad: 'dormitorios' }],
+                ['baths', tr(lang, 'Baños', 'Bathrooms', 'Banheiros'), { inputMode: 'numeric', bad: 'baños' }],
+                ['m2', tr(lang, 'Superficie (m²)', 'Size (m²)', 'Área (m²)'), { inputMode: 'decimal', placeholder: tr(lang, 'Ej.: 65', 'e.g. 65', 'ex.: 65'), bad: 'm2' }],
+                ['price', tr(lang, `Precio (${project.currency || 'PYG'})`, `Price (${project.currency || 'PYG'})`, `Preço (${project.currency || 'PYG'})`), { inputMode: 'numeric', placeholder: tr(lang, 'Ej.: 650000000', 'e.g. 650000000', 'ex.: 650000000'), bad: 'precio' }],
+              ].map(([k, l, o]) => (
+                <div key={k} className={k === 'price' ? 'col-span-2 md:col-span-1' : ''}>
+                  <label className={label}>{l}</label>
+                  <input className={`${input} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]} list={o.list} inputMode={o.inputMode} placeholder={o.placeholder}
+                    onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); if (o.bad) setBadNew((b) => b.filter((x) => x !== o.bad)); }} />
+                </div>
+              ))}
+              <div className="col-span-2 md:col-span-1">
+                <label className={label}>{tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}</label>
+                <select className={input} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
+              </div>
+            </div>
+            <datalist id="cl-unit-types">{['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse', 'Casa', 'Oficina', 'Local comercial', 'Cochera'].map((t) => <option key={t} value={t} />)}</datalist>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={saveNew} className={btnPrimary}>{tr(lang, 'Agregar unidad', 'Add unit', 'Adicionar unidade')}</button>
+              <button onClick={() => { setAdding(null); setBadNew([]); setErr(''); }} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
+            </div>
+          </div>
+        )}
         <div className="px-4 py-3 border-t border-ink/10 flex flex-wrap items-center justify-between gap-2">
-          <button disabled={!!adding || room <= 0} onClick={() => { setFlash(''); setAdding({ ...EMPTY }); }} className={btnGhost}>{tr(lang, '+ Agregar unidad', '+ Add unit', '+ Adicionar unidade')}</button>
+          <button disabled={!!adding || room <= 0} onClick={() => { setFlash(''); setErr(''); setBadNew([]); setAdding({ ...EMPTY }); }} className={btnGhost}>{tr(lang, '+ Agregar unidad', '+ Add unit', '+ Adicionar unidade')}</button>
           {room <= 0 && <span className="text-[12px] text-[#8a2c22]">{tr(lang, `Llegaste al límite de ${maxUnits} unidades de tu plan.`, `You reached your plan's ${maxUnits}-unit limit.`, `Você atingiu o limite de ${maxUnits} unidades do seu plano.`)}</span>}
         </div>
       </div>
@@ -160,7 +189,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                             <td className={`px-2.5 py-1.5 ${bad('m2')}`}>{show(r.unit.m2)}</td>
                             <td className={`px-2.5 py-1.5 whitespace-nowrap ${bad('precio')}`}>{r.unit.price > 0 ? money(r.unit.price, project.currency) : '?'}</td>
                             <td className={`px-2.5 py-1.5 ${bad('disponibilidad')}`}>{avLabel(r.unit.availability)}</td>
-                            <td className="px-2.5 py-1.5 text-[#8a2c22] whitespace-nowrap">{r.errors.length ? tr(lang, `Revisar: ${r.errors.join(', ')}`, `Check: ${r.errors.join(', ')}`, `Verificar: ${r.errors.join(', ')}`) : ''}</td>
+                            <td className="px-2.5 py-1.5 text-[#8a2c22] min-w-[220px]">{r.errors.length ? tr(lang, `Revisá ${wordList(lang, r.errors)}`, `Check ${wordList(lang, r.errors)}`, `Verifique ${wordList(lang, r.errors)}`) : ''}</td>
                           </tr>
                         );
                       })}
