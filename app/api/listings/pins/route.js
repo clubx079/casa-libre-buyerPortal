@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { getPins } from '@/lib/marketplace';
 import { attachPinPhotos } from '@/lib/sellerPhotos';
-import { getLiveProjects, searchZoneOf as zoneOf } from '@/lib/devpack/data';
+import { getLiveProjects, searchPlaceOf } from '@/lib/devpack/data';
 import { rotationSeed } from '@/lib/devpack/core';
 import { isProjectsType, projectPins } from '@/lib/devpack/projectSearch';
 import { getUsdToLocal } from '@/lib/fx';
@@ -23,7 +23,7 @@ export async function GET(req) {
   // Type "Proyectos en desarrollo": one pin per development (lib/devpack/projectSearch.js)
   if (isProjectsType(p.type)) {
     const [projects, rate] = await Promise.all([getLiveProjects().catch(() => []), getUsdToLocal().catch(() => null)]);
-    const pins = projectPins(projects, p, { rate, zone: await zoneOf(p), seed: rotationSeed() });
+    const pins = projectPins(projects, p, { rate, ...(await searchPlaceOf(p)), seed: rotationSeed() });
     return NextResponse.json({ pins, count: pins.length });
   }
   // sp = the seller's approved profile photo (map popup), attached after the cache.

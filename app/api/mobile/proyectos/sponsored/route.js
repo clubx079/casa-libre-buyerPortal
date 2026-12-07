@@ -25,7 +25,8 @@ export async function GET(req) {
     if (!zone) return NextResponse.json({ enabled: true, zone, projects: [], items: [] }, { headers: H });
     const p = Object.fromEntries(['op', 'beds', 'priceMin', 'priceMax', 'stage', 'delivery'].map((k) => [k, sp.get(k) || '']).filter(([, v]) => v));
     const [projects, rate] = await Promise.all([getLiveProjects(), getUsdToLocal().catch(() => null)]);
-    const top = zoneSponsors(projects, p, { rate, zone, seed: rotationSeed() });
+    // only developments IN that neighbourhood (or that city), like the website (owner 2026-12-07)
+    const top = zoneSponsors(projects, p, { rate, zone, seed: rotationSeed(), area: { name: sp.get('zona') || '', kind: 'city', ring: null } });
     const origin = publicOrigin(req);
     return NextResponse.json({ enabled: true, zone, projects: top.map((x) => ({ ...mobileProject(x, origin), sponsored: true })), items: [] }, { headers: H });
   } catch {

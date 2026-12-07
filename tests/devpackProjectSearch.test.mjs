@@ -31,7 +31,7 @@ test('pins: only located developments, map area not applied', () => {
   const pins = projectPins(list, { n: 0, s: -1, e: 0, w: -1 });
   assert.deepEqual(pins.map((x) => x.id).sort(), ['a', 'b', 'd']);
   assert.equal(pins.find((x) => x.id === 'd').hl, false);   // a paid plan alone is not a sponsor of every search
-  assert.equal(projectPins([{ ...list[0], logoPin: true }], {})[0].hl, true);   // the logo pin is highlighted
+  assert.equal(projectPins([{ ...list[0], logoPin: true }], {})[0].hl, false);   // only sponsored pins get the star (owner 2026-12-07)
 });
 
 test('pages', () => {
@@ -48,34 +48,36 @@ test('a local-currency from-price is compared in US$ with the site rate', () => 
 });
 
 // Roland's zone priority: a neighbourhood search puts up to 3 developments that sponsor it first
-test('neighbourhood search: up to 3 sponsors first, labelled, wherever they are built', () => {
-  const S = (id, zones, o = {}) => P({ id, developer: { id: 'dev-' + id, brand: 'Dev ' + id }, sponsorZones: zones, sponsorSince: o.since || '2026-11-0' + (o.n || 1), zone: o.zone || 'Lambaré', lat: -25.34, lng: -57.6, ...o });
+// (owner 2026-12-07: only developments inside the searched neighbourhood, sponsors included)
+const VM = { name: 'Villa Morra', kind: 'barrio', ring: [[-57.60, -25.30], [-57.56, -25.30], [-57.56, -25.28], [-57.60, -25.28]] };   // [lng, lat]
+test('neighbourhood search: up to 3 sponsors first, labelled; nothing outside the outline', () => {
+  const S = (id, o = {}) => P({ id, developer: { id: 'dev-' + id, brand: 'Dev ' + id }, sponsorZones: ['Villa Morra'], sponsorSince: '2026-11-0' + (o.n || 1), zone: 'Villa Morra', lat: -25.29, lng: -57.58, ...o });
   const all = [
-    P({ id: 'org1', zone: 'Villa Morra', publishedAt: '2026-12-05' }),
-    P({ id: 'org2', zone: 'Villa Morra', publishedAt: '2026-12-04' }),
-    S('s1', ['Villa Morra'], { n: 1 }), S('s2', ['villa morra'], { n: 2 }), S('s3', ['Villa Morra'], { n: 3 }), S('s4', ['Villa Morra'], { n: 4 }),
-    S('other', ['Carmelitas'], { n: 5 }),
+    P({ id: 'org1', publishedAt: '2026-12-05' }),
+    P({ id: 'org2', publishedAt: '2026-12-04' }),
+    S('s1', { n: 1 }), S('s2', { n: 2 }), S('s3', { n: 3 }), S('s4', { n: 4 }),
+    S('far', { n: 0, zone: 'Isla Bogado', city: 'Luque', lat: -25.25, lng: -57.48 }),   // paid for Villa Morra, built in Luque
+    P({ id: 'farOrg', zone: 'Recoleta', name: 'Villa Morra Flats', lat: -25.31, lng: -57.59 }),   // name says Villa Morra, built outside
+    P({ id: 'edge', zone: 'Villa Morra', lat: -25.40, lng: -57.70 }),   // pin a bit off, but its neighbourhood is Villa Morra
+    S('other', { n: 5, sponsorZones: ['Carmelitas'], zone: 'Carmelitas', lat: -25.27, lng: -57.57 }),
   ];
-  const r = searchProjects(all, { q: 'villa morra' }, { zone: 'villa morra', seed: 0 });
-  assert.deepEqual(r.listings.slice(0, 3).map((x) => x.id), ['s1', 's2', 's3']);   // max 3, built in Lambaré but sponsoring Villa Morra
-  assert.ok(r.listings.slice(0, 3).every((x) => x.sponsored));
-  assert.deepEqual(r.listings.slice(3).map((x) => x.id), ['org1', 'org2']);       // organic results follow, unlabelled
-  assert.ok(r.listings.slice(3).every((x) => !x.sponsored));
+  const r = searchProjects(all, { q: 'Villa Morra', place: 'x' }, { zone: 'villa morra', area: VM, seed: 0 });
+  assert.deepEqual(r.listings.slice(0, 3).map((x) => x.id), ['s1', 's2', 's3']);
+  assert.ok(r.listings.slice(0, 3).every((x) => x.sponsored && x.hl));
+  const ids = r.listings.map((x) => x.id);
+  assert.ok(!ids.includes('far') && !ids.includes('farOrg') && !ids.includes('other'));   // nothing outside Villa Morra
+  assert.ok(ids.includes('edge'));
+  assert.ok(r.listings.slice(3).every((x) => !x.sponsored && !x.hl));   // normal pins: no star
   assert.equal(r.sponsoredCount, 3);
   // more than 3 sponsors: they take turns over time
-  assert.deepEqual(searchProjects(all, { q: 'villa morra' }, { zone: 'villa morra', seed: 1 }).listings.slice(0, 3).map((x) => x.id), ['s2', 's3', 's4']);
-  // another neighbourhood: only its own sponsor
-  assert.deepEqual(searchProjects(all, {}, { zone: 'carmelitas' }).listings.filter((x) => x.sponsored).map((x) => x.id), ['other']);
+  assert.deepEqual(searchProjects(all, { place: 'x' }, { zone: 'villa morra', area: VM, seed: 1 }).listings.slice(0, 3).map((x) => x.id), ['s2', 's3', 's4']);
   // the buyer's other filters still apply to sponsors; renting shows none
-  assert.equal(searchProjects(all.map((x) => (x.id === 's1' ? { ...x, bedsMax: 1 } : x)), { beds: '3' }, { zone: 'villa morra' }).listings.filter((x) => x.sponsored).some((x) => x.id === 's1'), false);
-  assert.equal(searchProjects(all, { op: 'alquiler' }, { zone: 'villa morra' }).count, 0);
-  // a sponsor that also matches organically is shown once
-  const both = [...all, P({ id: 'both', zone: 'Villa Morra', sponsorZones: ['Villa Morra'], sponsorSince: '2026-10-01' })];
-  const ids = searchProjects(both, { q: 'villa morra' }, { zone: 'villa morra' }).listings.map((x) => x.id);
-  assert.equal(ids.filter((x) => x === 'both').length, 1);
-  assert.equal(ids[0], 'both');
-  // pins: sponsors are highlighted
-  assert.ok(projectPins(all, { q: 'villa morra' }, { zone: 'villa morra' }).filter((x) => x.sponsored).every((x) => x.hl));
+  assert.equal(searchProjects(all.map((x) => (x.id === 's1' ? { ...x, bedsMax: 1 } : x)), { beds: '3', place: 'x' }, { zone: 'villa morra', area: VM }).listings.filter((x) => x.sponsored).some((x) => x.id === 's1'), false);
+  assert.equal(searchProjects(all, { op: 'alquiler' }, { zone: 'villa morra', area: VM }).count, 0);
+  // pins follow the same rule
+  const pins = projectPins(all, { place: 'x' }, { zone: 'villa morra', area: VM });
+  assert.ok(!pins.some((x) => x.id === 'far'));
+  assert.deepEqual(pins.filter((x) => x.hl).map((x) => x.id).sort(), ['s1', 's2', 's3']);
 });
 
 test('neighbourhood sponsors: one slot per developer (the zone is bought per plan)', () => {

@@ -11,7 +11,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export const projectBadge = (lang) => tr(lang, 'Proyecto', 'Development', 'Lançamento');
 // Roland: sponsored items are always labelled "Patrocinado" ("Sponsored" in EN): the top 3 of a neighbourhood search
 export const sponsoredLabel = (lang) => tr(lang, 'Patrocinado', 'Sponsored', 'Patrocinado');
-const SponsoredPill = ({ lang, className = '' }) => <span className={`inline-block text-[10.5px] font-semibold uppercase tracking-label px-2 py-0.5 rounded-pill bg-card border border-ink/25 text-ink/70 ${className}`}>{sponsoredLabel(lang)}</span>;
+// A clear paid label (owner 2026-12-07): filled gold with the same star as the sponsored map pin.
+const StarIcon = ({ size = 12 }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>;
+const SponsoredPill = ({ lang, className = '' }) => <span className={`inline-flex items-center gap-1 text-[12px] font-bold px-2.5 py-1 rounded-pill bg-[#f2c94c] text-ink border border-[#c99a1e] ${className}`}><StarIcon />{sponsoredLabel(lang)}</span>;
+const SPONSORED_CARD = 'border-2 border-[#c99a1e] bg-[#fffaf0]';
 export const projectPrice = (l, lang) => (l.priceFrom != null ? `${tr(lang, 'Desde', 'From', 'A partir de')} ${money(l.priceFrom, l.currency)}` : tr(lang, 'Consultar precio', 'Ask for the price', 'Consultar preço'));
 export const projectPill = (l) => (l.priceFrom != null ? moneyShort(l.priceFrom, l.currency) : 'Proyecto');
 export function projectMeta(l, lang) {
@@ -30,7 +33,8 @@ export function projectPopupHtml(l, lang) {
   return `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" style="display:block;width:220px;text-decoration:none;color:#111">
     ${img}
     <div style="padding:9px 11px 10px">
-      <div style="font:600 10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:rgba(17,17,17,.55)">${esc(projectBadge(lang))}${l.sponsored ? ` · ${esc(sponsoredLabel(lang))}` : ''}</div>
+      ${l.sponsored ? `<div style="display:inline-block;font:700 11px 'Space Grotesk',sans-serif;background:#f2c94c;border:1px solid #c99a1e;border-radius:999px;padding:2px 8px;margin-bottom:4px">${esc(sponsoredLabel(lang))}</div>` : ''}
+      <div style="font:600 10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:rgba(17,17,17,.55)">${esc(projectBadge(lang))}</div>
       <div style="font:700 15px 'Space Grotesk',sans-serif;margin-top:2px">${esc(l.name)}</div>
       <div style="font:600 13px 'Space Grotesk',sans-serif;margin-top:2px">${esc(projectPrice(l, lang))}</div>
       <div style="font:400 11px 'Space Grotesk',sans-serif;color:rgba(17,17,17,.55);margin-top:2px">${esc([place(l), projectMeta(l, lang)].filter(Boolean).join(' · '))}</div>
@@ -42,7 +46,7 @@ export default function ProjectSearchCard({ l, lang, hot = false, onEnter, onLea
     <Link
       href={l.href} target="_blank" rel="noopener noreferrer"
       onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={onOpen}
-      className={`relative flex items-stretch shrink-0 min-h-[120px] bg-card border rounded-[18px] overflow-hidden transition-all ${hot ? 'border-ink -translate-y-0.5 shadow-hard-sm' : 'border-ink/15'}`}
+      className={`relative flex items-stretch shrink-0 min-h-[120px] rounded-[18px] overflow-hidden transition-all ${l.sponsored ? SPONSORED_CARD : 'bg-card border'} ${hot ? 'border-ink -translate-y-0.5 shadow-hard-sm' : l.sponsored ? '' : 'border-ink/15'}`}
     >
       <div className="relative w-[150px] max-[560px]:w-[110px] shrink-0 cl-hatch overflow-hidden flex items-center justify-center">
         {l.image
@@ -65,7 +69,7 @@ export default function ProjectSearchCard({ l, lang, hot = false, onEnter, onLea
 // Phone version (big photo on top, like the phone listing cards)
 export function ProjectSearchCardMobile({ l, lang, onOpen }) {
   return (
-    <Link href={l.href} target="_blank" rel="noopener noreferrer" onClick={onOpen} className="block bg-card rounded-[18px] overflow-hidden border border-ink/12">
+    <Link href={l.href} target="_blank" rel="noopener noreferrer" onClick={onOpen} className={`block rounded-[18px] overflow-hidden ${l.sponsored ? SPONSORED_CARD : 'bg-card border border-ink/12'}`}>
       <div className="relative h-[220px] cl-hatch">
         {l.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={l.image} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         <span className="absolute top-3 left-3 text-[12px] font-semibold bg-ink text-paper px-3 py-1.5 rounded-pill">{projectBadge(lang)}</span>
