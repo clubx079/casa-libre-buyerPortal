@@ -95,12 +95,20 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
+// A new-development project (kit.kind === 'project', lib/shareProject.js): the same window with project words.
+const PROJECT_T = {
+  es: { titleOwner: 'Compartí tu proyecto', title: 'Compartir este proyecto', mailSubject: 'Mirá este proyecto nuevo en Casa-Libre', msg: 'Mirá este proyecto nuevo en Casa-Libre:' },
+  en: { titleOwner: 'Share your project', title: 'Share this project', mailSubject: 'Take a look at this new development on Casa-Libre', msg: 'Take a look at this new development on Casa-Libre:' },
+  pt: { titleOwner: 'Compartilhe seu lançamento', title: 'Compartilhar este lançamento', mailSubject: 'Veja este lançamento na Casa-Libre', msg: 'Veja este lançamento na Casa-Libre:' },
+};
+
 export default function ShareSheet({ listingId, title = '', open = true, onClose, inline = false, source = 'listing' }) {
   const [lang] = useLang();
-  const t = L[lang] || L.es;
+  const [kit, setKit] = useState(null);
+  const project = kit?.kind === 'project';
+  const t = project ? { ...(L[lang] || L.es), ...(PROJECT_T[lang] || PROJECT_T.es) } : (L[lang] || L.es);
   const auth = useAuth();
   const me = auth?.user?.id || null;
-  const [kit, setKit] = useState(null);
   const [err, setErr] = useState(false);
   const [fmt, setFmt] = useState('story');
   const [net, setNet] = useState('wa');
@@ -113,7 +121,7 @@ export default function ShareSheet({ listingId, title = '', open = true, onClose
     setErr(false);
     fetch(`/api/listings/${encodeURIComponent(listingId)}/share?lang=${lang}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('x'))))
-      .then((j) => { if (!gone) { setKit(j); track('share_sheet_opened', { listing_id: listingId, source, owner: !!j.owner }); } })
+      .then((j) => { if (!gone) { setKit(j); track('share_sheet_opened', { listing_id: listingId, ...(j.kind === 'project' ? { project_id: listingId, kind: 'project' } : {}), source, owner: !!j.owner }); } })
       .catch(() => { if (!gone) setErr(true); });
     return () => { gone = true; };
   }, [open, listingId, lang, source]);
@@ -130,7 +138,7 @@ export default function ShareSheet({ listingId, title = '', open = true, onClose
   }, [open, inline, onClose]);
 
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 3500); };
-  const shared = useCallback((channel, extra = {}) => track('listing_shared', { listing_id: listingId, channel, source, tracked: true, ...extra }), [listingId, source]);
+  const shared = useCallback((channel, extra = {}) => track('listing_shared', { listing_id: listingId, ...(project ? { project_id: listingId, kind: 'project' } : {}), channel, source, tracked: true, ...extra }), [listingId, source, project]);
 
   if (!open) return null;
   const origin = typeof window !== 'undefined' ? window.location.origin : '';

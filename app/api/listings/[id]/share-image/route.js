@@ -13,7 +13,7 @@ import { ImageResponse } from 'next/og';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { getListing } from '@/lib/listings';
+import { getShareable } from '@/lib/shareTarget';
 import { publicOrigin } from '@/lib/publicOrigin';
 import { COUNTRY } from '@/lib/country';
 import { typeLabel } from '@/lib/propertyType';
@@ -64,7 +64,7 @@ export async function GET(req, { params }) {
   const sp = new URL(req.url).searchParams;
   const format = SIZES[sp.get('format')] ? sp.get('format') : 'og';
   const lang = ['es', 'en', 'pt'].includes(sp.get('lang')) ? sp.get('lang') : 'es';
-  const l = await getListing(String(params?.id || ''));
+  const l = await getShareable(String(params?.id || ''));   // a listing, or a new-development project
   if (!l) return new Response('not found', { status: 404 });
   const origin = publicOrigin(req);
   // the picture's QR = the tracked link of the network it is posted on, and who shared it
@@ -73,7 +73,7 @@ export async function GET(req, { params }) {
   const sharer = isShareCode(String(sp.get('s') || '')) ? String(sp.get('s')) : null;
 
   const memo = (globalThis.__clShareImg ||= new Map());
-  const key = [l.id, format, lang, l.usd, l.image, l.type, l.beds, l.area, l.neighborhood, l.city, l.mode, origin, qrChannel, sharer].join('|');
+  const key = [l.id, l.kind, l.name, l.priceFrom, format, lang, l.usd, l.image, l.type, l.beds, l.area, l.neighborhood, l.city, l.mode, origin, qrChannel, sharer].join('|');
   const hit = memo.get(key);
   if (hit) return new Response(hit, { headers: { 'Content-Type': 'image/png', 'Cache-Control': CACHE } });
 
@@ -84,8 +84,17 @@ export async function GET(req, { params }) {
   const noPrice = isUnverified(l, 'price') || l.usd == null;
   const beds = l.beds ? ` · ${l.beds} ${tr(lang, l.beds === 1 ? 'dormitorio' : 'dormitorios', l.beds === 1 ? 'bedroom' : 'bedrooms', l.beds === 1 ? 'quarto' : 'quartos')}` : '';
   const [img, brandLogo] = await Promise.all([photo(l, origin, photoW, photoH), logo()]);
+  const project = l.kind === 'project';
+  const cardText = project ? {
+    noPrice: !l.priceLong,
+    op: tr(lang, 'Proyecto nuevo', 'New development', 'Lançamento'),
+    price: l.priceLong ? `${tr(lang, 'Desde', 'From', 'A partir de')} ${l.priceLong}` : tr(lang, 'Consultá el precio', 'Ask for the price', 'Consulte o preço'),
+    local: '',
+    title: `${l.name}${l.developer ? ` · ${l.developer}` : ''}`,
+    scan: tr(lang, 'Escaneá para ver el proyecto y escribir al desarrollador', 'Scan to see the project and message the developer', 'Escaneie para ver o projeto e falar com a incorporadora'),
+  } : null;
   const tree = shareCard({
-    format, W, H, photoW, photoH, img, logo: brandLogo, tld: COUNTRY.tld, noPrice,
+    format, W, H, photoW, photoH, img, logo: brandLogo, tld: COUNTRY.tld, noPrice: cardText ? cardText.noPrice : noPrice,
     op: rent ? tr(lang, 'En alquiler', 'For rent', 'Para alugar') : tr(lang, 'En venta', 'For sale', 'À venda'),
     price: noPrice ? tr(lang, 'Consultá el precio', 'Ask for the price', 'Consulte o preço') : `${fmtUsd(l.usd, lang)}${per}`,
     local: !noPrice && fmtPyg(l.pyg, lang) ? `≈ ${fmtPyg(l.pyg, lang)}${per}` : '',
@@ -94,6 +103,7 @@ export async function GET(req, { params }) {
     shortLink: `${origin.replace(/^https?:\/\//, '')}/l/${shareCode(l.id)}`,
     qrLink: shareUrl(origin, l.id, qrChannel, sharer),
     scan: tr(lang, 'Escaneá para ver fotos y escribir al dueño', 'Scan to see the photos and message the owner', 'Escaneie para ver as fotos e falar com o dono'),
+    ...(cardText ? { op: cardText.op, price: cardText.price, local: cardText.local, title: cardText.title, scan: cardText.scan } : {}),
   });
 
   const res = new ImageResponse(tree, { width: W, height: H, fonts: shareFonts() });

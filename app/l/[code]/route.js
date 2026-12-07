@@ -8,12 +8,16 @@
 // While the referral program is on, the visitor also gets the owner's referral cookie (the same
 // cl_ref cookie /ref/<code> sets: first link wins, never overwritten while valid), so an
 // account created after a share counts as the owner's referral.
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import * as db from '@/lib/db';
+import { getClientIP } from '@/lib/ip';
+import { getLiveProjectById, projectPath } from '@/lib/devpack/data';
+import { clickContext } from '@/lib/devpack/clickContext';
 import { publicOrigin } from '@/lib/publicOrigin';
 import { getSession } from '@/lib/auth';
 import { COUNTRY_CODE } from '@/lib/country';
-import { codeRange, isShareCode, channelOf, shareTarget, sharerCode, CHANNEL_NAMES } from '@/lib/shareLinks';
+import { codeRange, isShareCode, channelOf, shareTarget, projectShareTarget, sharerCode, CHANNEL_NAMES, PROJECT_SHARE_CAMPAIGN } from '@/lib/shareLinks';
 import { referralConfig, parseRefCookie, makeRefCookie, REF_COOKIE, DAY } from '@/lib/referrals/core';
 import { ensureCode } from '@/lib/referrals/store';
 import { referralRow } from '@/lib/referrals/run';
@@ -35,8 +39,8 @@ function recordClick(req, props) {
     body: JSON.stringify({
       api_key: PH_KEY,
       event: 'share_link_click',
-      distinct_id: ip || `share:${props.listing_id}`,
-      properties: { site_country: COUNTRY_CODE, country: COUNTRY_CODE, utm_source: CHANNEL_NAMES[props.channel], utm_medium: 'share', utm_campaign: 'listing_share', ...props, $ip: ip, $useragent: ua.slice(0, 200) },
+      distinct_id: ip || `share:${props.listing_id || props.project_id}`,
+      properties: { site_country: COUNTRY_CODE, country: COUNTRY_CODE, utm_source: CHANNEL_NAMES[props.channel], utm_medium: 'share', utm_campaign: props.project_id ? PROJECT_SHARE_CAMPAIGN : 'listing_share', ...props, $ip: ip, $useragent: ua.slice(0, 200) },
     }),
     signal: AbortSignal.timeout(3000),
   }).catch(() => {});
@@ -57,6 +61,44 @@ async function findListing(code) {
   return rows.find((p) => p.status === 'published' && p.admin_status === 'active') || rows[0] || null;
 }
 
+// no listing with this code → a live new-development project with it (lib/shareProject.js)
+async function findProject(code) {
+  const r = codeRange(code);
+  if (!r) return null;
+  const rows = await db.select('projects', `select=id&id=gte.${r.lo}&id=lte.${r.hi}&limit=5`).catch(() => []);
+  for (const row of rows) {
+    const p = await getLiveProjectById(String(row.id)).catch(() => null);
+    if (p) return p;
+  }
+  return null;
+}
+
+// A shared project link: to the project page with the share UTM (kept for the whole visit by the cl_st
+// cookie, so a WhatsApp / website / brochure click after it shows "Came from: <network>"). The visit
+// is counted in PostHog and in dev_clicks (kind 'share', source = the network; migration 041) — not
+// for bots, the developer's own account or the sharer opening their own link.
+async function projectRedirect(req, p, { origin, code, channel, sharer }) {
+  const res = NextResponse.redirect(projectShareTarget(origin, projectPath(p), { code, channel, sharer }), 307);
+  res.headers.set('Cache-Control', 'no-store');
+  const ua = req.headers.get('user-agent') || '';
+  if (BOTS.test(ua)) return res;
+  const { session, who, own } = await clickContext(req, p.developerId, { pageUrl: req.url });
+  const isSharer = !!(session && sharer && sharerCode(String(session.uid)) === sharer);
+  if (own || isSharer) return res;
+  const day = new Date().toISOString().slice(0, 10);
+  const visitor = crypto.createHash('sha256').update(`${getClientIP(req) || ''}|${ua}|${day}`).digest('hex').slice(0, 32);
+  await Promise.all([
+    recordClick(req, { project_id: p.id, developer_id: p.developerId || undefined, channel, code, sharer: sharer || undefined, sharer_id: (sharer && await findSharer(sharer)) || undefined }),
+    db.insert('dev_clicks', [{
+      project_id: p.id, developer_id: p.developerId, kind: 'share', target_url: `/l/${code}?c=${channel}`, source: channel,
+      platform: 'web', visitor_hash: visitor, ...who,
+      // "Came from" = the network the link was shared on (not an earlier source of the visit)
+      utm: { source: CHANNEL_NAMES[channel], medium: 'share', campaign: PROJECT_SHARE_CAMPAIGN, content: code, ...(sharer ? { term: sharer } : {}) },
+    }], { returning: 'minimal' }).catch(() => {}),
+  ]);
+  return res;
+}
+
 export async function GET(req, { params }) {
   const origin = publicOrigin(req);
   const code = String(params?.code || '').toLowerCase();
@@ -65,7 +107,11 @@ export async function GET(req, { params }) {
   const sharerRaw = String(new URL(req.url).searchParams.get('s') || '').toLowerCase();
   const sharer = isShareCode(sharerRaw) ? sharerRaw : null;
   const listing = isShareCode(code) ? await findListing(code) : null;
-  if (!listing) return NextResponse.redirect(new URL('/propiedades', origin), 307);
+  if (!listing) {
+    const project = isShareCode(code) ? await findProject(code) : null;
+    if (project) return projectRedirect(req, project, { origin, code, channel, sharer });
+    return NextResponse.redirect(new URL('/propiedades', origin), 307);
+  }
 
   const ownerId = listing.created_by ? String(listing.created_by) : null;
   const session = getSession();

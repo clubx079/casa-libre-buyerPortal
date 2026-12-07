@@ -6,10 +6,10 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { insert } from '@/lib/db';
 import { getLiveProjectById, projectPath } from '@/lib/devpack/data';
-import { getSession } from '@/lib/auth';
 import { getClientIP } from '@/lib/ip';
 import { publicOrigin } from '@/lib/publicOrigin';
-import { visitorInfo, utmLink } from '@/lib/devpack/track';
+import { utmLink } from '@/lib/devpack/track';
+import { clickContext } from '@/lib/devpack/clickContext';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,11 +28,11 @@ export async function GET(req, { params }) {
   if (!target) return NextResponse.redirect(new URL(projectPath(p), publicOrigin(req)), 302);
 
   const ua = req.headers.get('user-agent') || '';
-  if (!BOT.test(ua)) {
+  // bots and the developer's own account are not counted (they still get sent on)
+  const { who, own } = BOT.test(ua) ? { own: true } : await clickContext(req, p.developerId);
+  if (!own) {
     const day = new Date().toISOString().slice(0, 10);
     const visitor = crypto.createHash('sha256').update(`${getClientIP(req) || ''}|${ua}|${day}`).digest('hex').slice(0, 32);
-    let session = null; try { session = getSession(); } catch { /* signed out */ }
-    const who = visitorInfo(req.headers, { cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value, userId: session?.uid });
     await insert('dev_clicks', [{
       project_id: p.id, developer_id: p.developerId, kind: to, target_url: target.slice(0, 500), source: from,
       platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor, ...who,

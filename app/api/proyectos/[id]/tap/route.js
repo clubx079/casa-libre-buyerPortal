@@ -8,9 +8,9 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { insert } from '@/lib/db';
 import { getLiveProjectById } from '@/lib/devpack/data';
-import { getSession } from '@/lib/auth';
 import { getClientIP } from '@/lib/ip';
-import { visitorInfo, isUuid, TAP_KINDS } from '@/lib/devpack/track';
+import { isUuid, TAP_KINDS } from '@/lib/devpack/track';
+import { clickContext } from '@/lib/devpack/clickContext';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,11 +31,8 @@ export async function POST(req, { params }) {
   const from = String(b.from || 'web').replace(/[^a-z_-]/gi, '').slice(0, 24) || 'web';
   const day = new Date().toISOString().slice(0, 10);
   const visitor = crypto.createHash('sha256').update(`${getClientIP(req) || ''}|${ua}|${day}`).digest('hex').slice(0, 32);
-  let session = null; try { session = getSession(); } catch { /* signed out */ }
-  const who = visitorInfo(req.headers, {
-    cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value,
-    userId: session?.uid, pageUrl: typeof b.page === 'string' ? b.page : null,
-  });
+  const { who, own } = await clickContext(req, p.developerId, { pageUrl: typeof b.page === 'string' ? b.page : null });
+  if (own) return out({ ok: true, counted: false });   // the developer's own account
   const saved = await insert('dev_clicks', [{
     project_id: p.id, developer_id: p.developerId, property_id: unit?.id || null, lead_id: isUuid(b.ref) ? b.ref : null,
     kind, target_url: null, source: from, platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor, ...who,

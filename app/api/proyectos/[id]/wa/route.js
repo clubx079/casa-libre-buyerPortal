@@ -12,8 +12,8 @@ import { planByCode, pickWaNumber, waMessage, waUrl } from '@/lib/devpack/core';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { getClientIP } from '@/lib/ip';
-import { getSession } from '@/lib/auth';
-import { visitorInfo, isUuid } from '@/lib/devpack/track';
+import { isUuid } from '@/lib/devpack/track';
+import { clickContext } from '@/lib/devpack/clickContext';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,7 +40,9 @@ export async function GET(req, { params }) {
   const ref = isUuid(sp.get('ref')) ? sp.get('ref') : null;
   const text = waMessage({ projectName: p.name, unit: unit && { label: unit.label, type: unit.type, m2: unit.m2 }, url });
   const ua = req.headers.get('user-agent') || '';
-  const counted = !BOT.test(ua) || from === 'app';
+  // bots and the developer's own account are not counted (the WhatsApp still opens)
+  const ctx = !BOT.test(ua) || from === 'app' ? await clickContext(req, p.developerId) : null;
+  const counted = !!ctx && !ctx.own;
   if (counted) {
     // optimistic round robin: a lost race just reuses a number, never fails the tap
     await update('developers', `id=eq.${dev.id}&wa_rotation=eq.${dev.wa_rotation || 0}`, { wa_rotation: pick.next }, { returning: 'minimal' }).catch(() => {});
@@ -51,8 +53,7 @@ export async function GET(req, { params }) {
       source: from, platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor,
     }], { returning: 'minimal' }).catch(() => {});
     // who / where (migration 037; skipped quietly without it)
-    let session = null; try { session = getSession(); } catch { /* signed out */ }
-    const who = visitorInfo(req.headers, { cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value, userId: session?.uid });
+    const { who } = ctx;
     await insert('dev_clicks', [{
       project_id: p.id, developer_id: p.developerId, property_id: unit?.id || null, lead_id: ref, kind: 'whatsapp',
       target_url: `wa.me/${pick.number}`, source: from, platform: from === 'app' ? 'app' : 'web', visitor_hash: visitor, ...who,

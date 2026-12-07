@@ -61,7 +61,7 @@ export async function POST(req, { params }) {
     message: lead.message, source: lead.source, platform, visitor_hash: visitor, user_id: session?.uid || null,
   };
   const who = visitorInfo(req.headers, {
-    cl_ft: req.cookies.get('cl_ft')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value,
+    cl_ft: req.cookies.get('cl_ft')?.value, cl_st: req.cookies.get('cl_st')?.value, ph_distinct_id: req.cookies.get('ph_distinct_id')?.value,
     userId: session?.uid, pageUrl: typeof b.page === 'string' ? b.page : null,
   });
   const { user_id: _u, ...track } = who;

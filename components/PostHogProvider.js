@@ -4,7 +4,7 @@
 import { useEffect, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import posthog from 'posthog-js';
-import { firstTouch, FIRST_TOUCH_COOKIE, FIRST_TOUCH_DAYS } from '@/lib/attribution';
+import { firstTouch, FIRST_TOUCH_COOKIE, FIRST_TOUCH_DAYS, sessionTouch, SESSION_TOUCH_COOKIE } from '@/lib/attribution';
 import { POSTHOG_KEY, POSTHOG_HOST, track, capture, flushQueued } from '@/lib/analytics';
 import { consumeSignupSignal } from '@/lib/signupSignal';
 import { COUNTRY } from '@/lib/country';
@@ -33,8 +33,19 @@ function keepFirstTouch() {
   } catch { /* never break the page */ }
 }
 
+// This visit's source (lib/attribution.js sessionTouch): a session cookie, so a WhatsApp tap or a
+// developer-link click pages later still knows the ad / campaign the visit came from.
+function keepSessionTouch() {
+  try {
+    const has = document.cookie.split('; ').some((c) => c.startsWith(`${SESSION_TOUCH_COOKIE}=`));
+    const st = sessionTouch(window.location.href, document.referrer, window.location.hostname, has);
+    if (!st) return;
+    document.cookie = `${SESSION_TOUCH_COOKIE}=${encodeURIComponent(JSON.stringify(st))}; path=/; samesite=lax`;
+  } catch { /* never break the page */ }
+}
+
 export default function PostHogProvider({ children }) {
-  useEffect(() => { keepFirstTouch(); }, []);
+  useEffect(() => { keepFirstTouch(); keepSessionTouch(); }, []);
   useEffect(() => {
     // Runs after PostHog init below (same effect), so the event reaches both PostHog
     // and the dataLayer. Google sign-ups complete server-side — see lib/signupSignal.js.
