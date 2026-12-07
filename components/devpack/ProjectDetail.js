@@ -18,7 +18,7 @@ import { COUNTRY } from '@/lib/country';
 import { inCountry } from '@/utils/gmap';
 import AuthButton from '@/components/AuthButton';
 import ShareButton from '@/components/ShareButton';
-import { STAGES, AVAILABILITY, unitsOf, availableUnits, money, deliveryLabel, goHref } from '@/lib/devpack/view';
+import { STAGES, AVAILABILITY, unitsOf, groupUnits, availableUnits, money, deliveryLabel, goHref } from '@/lib/devpack/view';
 import { DevLogo, bedsLabel } from './ui';
 import LeadModal from './LeadModal';
 import ProjectSearchCard from './ProjectSearchCard';
@@ -251,14 +251,17 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
             <>
               <h2 id="unidades" className="text-[18px] font-bold tracking-head mt-7 mb-2.5 scroll-mt-6">{tr(lang, 'Unidades y precios', 'Units and prices', 'Unidades e preços')}</h2>
               <ul className="list-none p-0 m-0 border border-ink/15 rounded-[16px] bg-card divide-y divide-ink/10 overflow-hidden">
-                {units.map((u) => {
+                {groupUnits(units).map((u) => {
                   const a = AVAILABILITY[u.availability];
                   const open = u.availability === 'available';
                   return (
                     <li key={u.id} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
                       <div className="min-w-0 flex-1 basis-[170px]">
-                        <div className="text-[14.5px] font-semibold">{u.type} · {bedsLabel(lang, u.beds)}</div>
-                        <div className="text-[12.5px] text-ink/55">{u.m2 ? `${u.m2} m² · ` : ''}{u.baths} {tr(lang, u.baths === 1 ? 'baño' : 'baños', u.baths === 1 ? 'bath' : 'baths', u.baths === 1 ? 'banheiro' : 'banheiros')}{u.label ? ` · ${u.label}` : ''}</div>
+                        <div className="text-[14.5px] font-semibold flex items-center gap-2">
+                          <span>{u.type} · {bedsLabel(lang, u.beds)}</span>
+                          {u.count > 1 && <span className="inline-flex items-center rounded-pill bg-ink text-paper px-2 py-0.5 text-[11.5px] font-bold" title={tr(lang, `${u.count} unidades iguales`, `${u.count} identical units`, `${u.count} unidades iguais`)}>×{u.count}</span>}
+                        </div>
+                        <div className="text-[12.5px] text-ink/55">{u.m2 ? `${u.m2} m² · ` : ''}{u.baths} {tr(lang, u.baths === 1 ? 'baño' : 'baños', u.baths === 1 ? 'bath' : 'baths', u.baths === 1 ? 'banheiro' : 'banheiros')}{u.labels.length ? ` · ${u.labels.join(', ')}` : ''}</div>
                       </div>
                       <div className="text-[14.5px] font-bold whitespace-nowrap">{money(u.price, u.currency)}</div>
                       <div className={`text-[12px] font-semibold w-[84px] ${AV_TONE[u.availability] || ''}`}>{a ? tr(lang, a.es, a.en, a.pt) : ''}</div>
