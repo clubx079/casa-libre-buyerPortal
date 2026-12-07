@@ -49,7 +49,7 @@ test('a local-currency from-price is compared in US$ with the site rate', () => 
 
 // Roland's zone priority: a neighbourhood search puts up to 3 developments that sponsor it first
 test('neighbourhood search: up to 3 sponsors first, labelled, wherever they are built', () => {
-  const S = (id, zones, o = {}) => P({ id, sponsorZones: zones, sponsorSince: o.since || '2026-11-0' + (o.n || 1), zone: o.zone || 'Lambaré', lat: -25.34, lng: -57.6, ...o });
+  const S = (id, zones, o = {}) => P({ id, developer: { id: 'dev-' + id, brand: 'Dev ' + id }, sponsorZones: zones, sponsorSince: o.since || '2026-11-0' + (o.n || 1), zone: o.zone || 'Lambaré', lat: -25.34, lng: -57.6, ...o });
   const all = [
     P({ id: 'org1', zone: 'Villa Morra', publishedAt: '2026-12-05' }),
     P({ id: 'org2', zone: 'Villa Morra', publishedAt: '2026-12-04' }),
@@ -76,4 +76,11 @@ test('neighbourhood search: up to 3 sponsors first, labelled, wherever they are 
   assert.equal(ids[0], 'both');
   // pins: sponsors are highlighted
   assert.ok(projectPins(all, { q: 'villa morra' }, { zone: 'villa morra' }).filter((x) => x.sponsored).every((x) => x.hl));
+});
+
+test('neighbourhood sponsors: one slot per developer (the zone is bought per plan)', () => {
+  const D = (id, brand, o = {}) => P({ id, developer: { id: brand, brand }, sponsorZones: ['Villa Morra'], sponsorSince: '2026-11-01', ...o });
+  const all = [D('a1', 'A', { zone: 'Lambaré', publishedAt: '2026-12-06' }), D('a2', 'A', { zone: 'Villa Morra', publishedAt: '2026-11-20' }), D('a3', 'A', { zone: 'Lambaré' }), D('b1', 'B', { sponsorSince: '2026-11-02' })];
+  const top = searchProjects(all, {}, { zone: 'villa morra' }).listings.filter((x) => x.sponsored).map((x) => x.id);
+  assert.deepEqual(top, ['a2', 'b1']);   // developer A's project in Villa Morra, then developer B
 });
