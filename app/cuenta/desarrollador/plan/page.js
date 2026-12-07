@@ -228,14 +228,16 @@ function Checkout({ lang, data, savedCard, onDone }) {
                   const tq = quote(p, prepay, '', null);
                   return (
                     <button type="button" key={p.code} disabled={soon(p)} onClick={() => setPlanCode(p.code)}
-                      className={`text-left rounded-card border p-4 flex flex-col ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
+                      className={`text-left rounded-card border p-4 flex flex-col min-w-0 overflow-hidden ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-[24px]">
                         <span className="font-bold text-[18px] tracking-head">{p.name}</span>
                         {soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill> : p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
                       </div>
-                      <div className="mt-2">
-                        {tq.termPrice < p.priceUsd && <span className="mr-1.5 text-[15px] text-ink/40 line-through">{usd(p.priceUsd)}</span>}
-                        <span className="text-[26px] font-bold tracking-head">{usd(tq.termPrice)}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span>
+                      {/* list price crossed out on its own line, so a long price never runs out of the card */}
+                      <div className="mt-2 min-h-[18px] text-[13px] text-ink/40 line-through">{tq.termPrice < p.priceUsd ? usd(p.priceUsd) : ''}</div>
+                      <div className="flex flex-wrap items-baseline gap-x-1 leading-tight">
+                        <span className="text-[24px] font-bold tracking-head break-all">{usd(tq.termPrice)}</span>
+                        <span className="text-[13px] text-ink/55">/{tr(lang, 'mes', 'month', 'mês')}</span>
                       </div>
                       <div className="text-[12.5px] font-semibold text-ink/70">{tq.upfront
                         ? tr(lang, `${usd(tq.today)} por adelantado por ${prepay.months} meses`, `${usd(tq.today)} up front for ${prepay.months} months`, `${usd(tq.today)} adiantado por ${prepay.months} meses`)

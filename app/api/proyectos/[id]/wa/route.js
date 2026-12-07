@@ -1,14 +1,14 @@
 // WhatsApp enquiry: GET /api/proyectos/<projectId>/wa?unidad=<propertyId>&desde=<web|app|map|listing|…>&ref=<leadId>
 // Also logs who / from where (dev_clicks kind 'whatsapp', migration 037; ref = the form just filled in).
-// No account needed. Counts the tap (dev_enquiries + PostHog), picks the next of the developer's
-// sales numbers (round robin, up to the plan's maxWhatsapp) and redirects to wa.me with a ready
+// No account needed. Counts the tap (dev_enquiries + PostHog), sends it to the developer's FIRST
+// sales number (owner 2026-12-07: no rotation) and redirects to wa.me with a ready
 // message naming the project and the unit.
 import { NextResponse } from 'next/server';
 import { publicOrigin } from '@/lib/publicOrigin';
 import crypto from 'crypto';
 import { select, insert, update } from '@/lib/db';
-import { getLiveProjectById, projectPath, getConfig } from '@/lib/devpack/data';
-import { planByCode, pickWaNumber, waMessage, waUrl } from '@/lib/devpack/core';
+import { getLiveProjectById, projectPath } from '@/lib/devpack/data';
+import { pickWaNumber, waMessage, waUrl } from '@/lib/devpack/core';
 import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { getClientIP } from '@/lib/ip';
@@ -30,10 +30,8 @@ export async function GET(req, { params }) {
   const unitId = sp.get('unidad');
   const unit = unitId ? p.units.find((u) => u.id === unitId) || null : null;
 
-  const [dev] = await select('developers', `select=id,sales_whatsapp,wa_rotation&id=eq.${p.developerId}&limit=1`);
-  const [sub] = await select('dev_subscriptions', `select=plan_code&developer_id=eq.${p.developerId}&status=in.(active,past_due,canceling)&limit=1`).catch(() => []);
-  const plan = planByCode(await getConfig(), sub?.plan_code);
-  const pick = pickWaNumber(dev?.sales_whatsapp, dev?.wa_rotation || 0, plan?.maxWhatsapp || 1);
+  const [dev] = await select('developers', `select=id,sales_whatsapp&id=eq.${p.developerId}&limit=1`);
+  const pick = pickWaNumber(dev?.sales_whatsapp);   // the first sales number
   if (!pick.number) return NextResponse.redirect(new URL(projectPath(p), publicOrigin(req)), 302);
 
   const url = `${SITE}${projectPath(p)}?utm_source=casa-libre&utm_medium=whatsapp&utm_campaign=new_development&utm_content=${encodeURIComponent(p.slug)}`;
@@ -44,8 +42,6 @@ export async function GET(req, { params }) {
   const ctx = !BOT.test(ua) || from === 'app' ? await clickContext(req, p.developerId) : null;
   const counted = !!ctx && !ctx.own;
   if (counted) {
-    // optimistic round robin: a lost race just reuses a number, never fails the tap
-    await update('developers', `id=eq.${dev.id}&wa_rotation=eq.${dev.wa_rotation || 0}`, { wa_rotation: pick.next }, { returning: 'minimal' }).catch(() => {});
     const day = new Date().toISOString().slice(0, 10);
     const visitor = crypto.createHash('sha256').update(`${getClientIP(req) || ''}|${ua}|${day}`).digest('hex').slice(0, 32);
     await insert('dev_enquiries', [{

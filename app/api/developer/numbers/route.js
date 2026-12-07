@@ -4,8 +4,8 @@
 //                          (the account's verified WhatsApp, or a code proof from
 //                          /api/account/listing-phone; lib/listingPhone.js)
 //   DELETE { phone }       remove a number (at least one stays)
-// Over the limit after a downgrade: the numbers are kept; only the first `max` are in the rotation
-// (lib/devpack/core.js pickWaNumber), the rest show as "not in rotation".
+// Over the limit after a downgrade: the numbers are kept. Enquiries always go to the first number
+// (lib/devpack/core.js pickWaNumber; no rotation, owner 2026-12-07).
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
 import { getSubscriptions, syncDeveloperContact } from '@/lib/devpack/account';
 import { update } from '@/lib/db';

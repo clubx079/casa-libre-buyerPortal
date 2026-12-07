@@ -188,13 +188,11 @@ test('nearby distance: within plan km, nearest first, max 3, never on a unit', (
   assert.deepEqual(nearbyProjects({ ...carmelitas, projectId: 'x' }, projects), []);
 });
 
-test('WhatsApp: rotation over sales numbers + ready message naming project and unit', () => {
+test('WhatsApp: every enquiry to the first sales number + ready message naming project and unit', () => {
   const nums = ['+595 981 000 001', '0981-000-002', 'x'];
-  assert.equal(pickWaNumber(nums, 0).number, '595981000001');
-  assert.equal(pickWaNumber(nums, 1).number, '0981000002');
-  assert.equal(pickWaNumber(nums, 2).number, '595981000001');
-  assert.equal(pickWaNumber(nums, 5, 1).number, '595981000001');   // plan allows 1 number
-  assert.equal(pickWaNumber([], 0).number, null);
+  assert.equal(pickWaNumber(nums).number, '595981000001');
+  assert.equal(pickWaNumber(['x', '0981-000-002']).number, '0981000002');   // first VALID number
+  assert.equal(pickWaNumber([]).number, null);
   const m = waMessage({ projectName: 'Torre Mirador', unit: { label: 'A-101', type: 'Departamento', m2: 78 }, url: 'https://x/p' });
   assert.match(m, /A-101/); assert.match(m, /Torre Mirador/); assert.match(m, /78 m²/);
   assert.match(waMessage({ projectName: 'Torre Mirador' }), /el proyecto Torre Mirador/);
