@@ -238,9 +238,9 @@ function Checkout({ lang, data, savedCard, onDone }) {
                 </div>
               )}
               {FOUNDING.active && <p className="mt-3 text-[12px] text-ink/50">{tr(lang,
-                `Cupón ${FOUNDING.code}: ${FOUNDING.pct}% de descuento los primeros ${FOUNDING.months} meses, con plazo de ${FOUNDING.minTerm} meses o más. Una vez por empresa (RUC). Quedan ${FOUNDING.left} de ${FOUNDING.perCountry} lugares en ${country}.`,
-                `Coupon ${FOUNDING.code}: ${FOUNDING.pct}% off the first ${FOUNDING.months} months, on a term of ${FOUNDING.minTerm} months or more. Once per company (tax ID). ${FOUNDING.left} of ${FOUNDING.perCountry} spots left in ${country}.`,
-                `Cupom ${FOUNDING.code}: ${FOUNDING.pct}% de desconto nos primeiros ${FOUNDING.months} meses, com prazo de ${FOUNDING.minTerm} meses ou mais. Uma vez por empresa. Restam ${FOUNDING.left} de ${FOUNDING.perCountry} vagas em ${country}.`)}</p>}
+                `Cupón ${FOUNDING.code}: ${FOUNDING.pct}% de descuento los primeros ${FOUNDING.months} meses, con permanencia mínima de ${FOUNDING.minTerm} meses. Una vez por empresa (RUC). Quedan ${FOUNDING.left} de ${FOUNDING.perCountry} lugares en ${country}.`,
+                `Coupon ${FOUNDING.code}: ${FOUNDING.pct}% off the first ${FOUNDING.months} months, with a minimum of ${FOUNDING.minTerm} months. Once per company (tax ID). ${FOUNDING.left} of ${FOUNDING.perCountry} spots left in ${country}.`,
+                `Cupom ${FOUNDING.code}: ${FOUNDING.pct}% de desconto nos primeiros ${FOUNDING.months} meses, com permanência mínima de ${FOUNDING.minTerm} meses. Uma vez por empresa. Restam ${FOUNDING.left} de ${FOUNDING.perCountry} vagas em ${country}.`)}</p>}
               {nav}
             </div>
           )}

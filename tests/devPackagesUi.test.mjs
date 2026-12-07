@@ -10,10 +10,18 @@ const FOUNDING = { ...DEFAULT_FOUNDING, used: 3 };
 const plan = (c) => PLANS.find((p) => p.code === c);
 const term = (m) => PREPAY.find((p) => p.months === m);
 
-test('Destacado monthly with FUNDADOR is invalid (needs 6 months)', () => {
+// Roland's acceptance check: "A test developer ... pays US$399 with FUNDADOR, and is charged US$199.50."
+test('Destacado monthly with FUNDADOR: charged US$199.50 today, 6-month commitment billed monthly (Roland)', () => {
   const q = quote(plan('destacado'), term(1), 'fundador', FOUNDING);
-  assert.equal(q.valid, false);
-  assert.equal(q.error, 'needsTerm');
+  assert.equal(q.valid, true);
+  assert.equal(q.today, 199.5);
+  assert.equal(q.upfront, false);
+  assert.equal(q.billingMonths, 1);
+  assert.equal(q.commitMonths, 6);   // "It needs a 6-month term"
+  assert.deepEqual(q.schedule.map((r) => r.amount), [199.5, 199.5, 199.5, 399, 399, 399]);
+  assert.equal(q.total, 1795.5);
+  // without the coupon Destacado monthly keeps its own 3-month minimum
+  assert.equal(quote(plan('destacado'), term(1), '', FOUNDING).commitMonths, 3);
 });
 
 test('Destacado 6 months with FUNDADOR: charged up front, 3 x 199.50 + 3 x 359.10 today (Roland)', () => {

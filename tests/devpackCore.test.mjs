@@ -30,7 +30,7 @@ test('prices from the config: Destacado 6 months + FUNDADOR = 1675.80 up front (
   assert.equal(amountForMonth(q, 1), 199.5);
   assert.equal(amountForMonth(q, 4), 359.1);
   assert.equal(amountForMonth(q, 9), 359.1);   // after the commitment the term price carries on
-  assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 1), 'FUNDADOR', f).error, 'needsTerm');
+  assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 1), 'FUNDADOR', f).today, 199.5);   // Roland's acceptance check
   assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 6), 'FUNDADOR', { ...f, used: 10 }).error, 'soldOut');
   assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).termPrice, 126.65);
   assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).today, 1519.8);   // 12 x 126.65 up front

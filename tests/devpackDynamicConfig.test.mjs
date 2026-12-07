@@ -47,10 +47,11 @@ test('coupon: the admin code works, typed in any case, on the first up-front cha
   assert.equal(q.periodPrice, 2400);   // the next 6 months: no coupon
 });
 
-test('coupon errors: wrong code, old code, term too short, spots gone, coupon switched off', () => {
+test('coupon errors: wrong code, old code, spots gone, coupon switched off', () => {
   assert.equal(Q('destacado', 6, 'FUNDADOR').error, 'unknown');   // renamed in the admin
   assert.equal(Q('destacado', 6, 'NOPE').error, 'unknown');
-  assert.equal(Q('proyecto', 1, 'SOCIO').error, 'needsTerm');
+  assert.equal(Q('proyecto', 1, 'SOCIO').valid, true);   // monthly is fine: the coupon's minimum term becomes the commitment
+  assert.equal(Q('proyecto', 1, 'SOCIO').commitMonths >= 6, true);
   assert.equal(Q('destacado', 6, 'SOCIO', F(5)).error, 'soldOut');
   // switched off in the admin: the website passes no coupon config → unknown
   const off = normalizeConfig({ ...ROW, founding: { ...ROW.founding, active: false } });
