@@ -15,10 +15,11 @@ import { COUNTRY } from '@/lib/country';
 
 // Unit types (owner 2026-12-07: a dropdown, not free text)
 export const UNIT_TYPES = ['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse', 'Casa', 'Oficina', 'Local comercial', 'Cochera'];
-// Price in US$ by default, or the local currency; the other one is shown under the field (owner 2026-12-07)
+// Price in the local currency by default (Roland: "unit prices stay in local currency"), US$ can be
+// picked; the other currency is shown under the field (owner 2026-12-07)
 const LOCAL = COUNTRY.currencyCode || 'PYG';
-const CURRENCIES = LOCAL === 'USD' ? ['USD'] : ['USD', LOCAL];
-const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', currency: 'USD', availability: 'available' };
+const CURRENCIES = LOCAL === 'USD' ? ['USD'] : [LOCAL, 'USD'];
+const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', currency: LOCAL, availability: 'available' };
 const digitsOnly = (s) => Number(String(s || '').replace(/\D/g, '')) || 0;
 // the typed price in the other currency, or ''
 export function otherCurrency(price, currency, local, perUsd) {
@@ -64,7 +65,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
     await load(); return r.created.length;
   };
   const saveNew = async () => {
-    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: digitsOnly(adding.price), currency: adding.currency || 'USD', availability: adding.availability };
+    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: digitsOnly(adding.price), currency: adding.currency || LOCAL, availability: adding.availability };
     if (room <= 0) { setErr(ERR(lang, 'unit_limit', { limit: maxUnits, left: 0 })); return; }
     const bad = [];
     if (!u.type) bad.push('tipo');
@@ -157,7 +158,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                   )}
                 </div>
               ))}
-              {/* price: US$ by default or the local currency; the other one shows underneath */}
+              {/* price: the local currency by default, or US$; the other one shows underneath */}
               <div className="col-span-2 md:col-span-1">
                 <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
                 <div className="flex gap-2">
