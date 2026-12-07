@@ -110,7 +110,8 @@ export function planState(data) {
   return { sub, paid, paidOnce: paid || !!(sub && (sub.commitment_end || sub.current_period_start)), waitingBank: sub?.status === 'incomplete' && sub?.payment_method === 'bank', approved: data?.developer?.status === 'approved' };
 }
 
-// Tabs: Overview, My projects, Plan. Payments live on the account's one Payments page (/cuenta/pagos).
+// Tabs: Overview, My projects, Plan. Payments live on the account's one Payments page (/cuenta/pagos),
+// reached from the account sidebar (no tab here: owner 2026-12-07).
 // Roland's order: once approved, the area leads to "Choose your plan" until a plan is paid: every
 // tab but Plan shows the "choose your plan" bar. The Overview always opens (owner 2026-12-07: it
 // used to jump to the Plan tab, so an approved developer who hadn't paid could never see it);
@@ -139,7 +140,6 @@ export function DevSubNav({ lang }) {
               </Link>
             );
           })}
-          <Link href="/cuenta/pagos" className="px-4 py-2 rounded-pill text-[13px] font-semibold whitespace-nowrap text-ink/55 hover:text-ink underline-offset-4 hover:underline">{tr(lang, 'Pagos', 'Payments', 'Pagamentos')}</Link>
         </div>
       </nav>
       {needPlan && !path.startsWith('/cuenta/desarrollador/plan') && (
