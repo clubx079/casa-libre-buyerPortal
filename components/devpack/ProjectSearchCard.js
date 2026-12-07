@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { tr } from '@/lib/i18n';
 import { STAGES, money, moneyShort, deliveryLabel } from '@/lib/devpack/view';
+import { fmtUsd, fmtPyg, shortUsd, NO_PRICE_PIN } from '@/lib/ui';
 
 const LOCALE = { es: 'es-PY', en: 'en-US', pt: 'pt-BR' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,8 +16,17 @@ export const sponsoredLabel = (lang) => tr(lang, 'Patrocinado', 'Sponsored', 'Pa
 const StarIcon = ({ size = 12 }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>;
 const SponsoredPill = ({ lang, className = '' }) => <span className={`inline-flex items-center gap-1 text-[12px] font-bold px-2.5 py-1 rounded-pill bg-[#f2c94c] text-ink border border-[#c99a1e] ${className}`}><StarIcon />{sponsoredLabel(lang)}</span>;
 const SPONSORED_CARD = 'border-2 border-[#c99a1e] bg-[#fffaf0]';
-export const projectPrice = (l, lang) => (l.priceFrom != null ? `${tr(lang, 'Desde', 'From', 'A partir de')} ${money(l.priceFrom, l.currency)}` : tr(lang, 'Consultar precio', 'Ask for the price', 'Consultar preço'));
-export const projectPill = (l) => (l.priceFrom != null ? moneyShort(l.priceFrom, l.currency) : 'Proyecto');
+// Prices read like ordinary listings (owner 2026-12-07): US$ is the main price, the local currency
+// the sub line, and the map pin the same short US$ ("US$ 152k"). Only when the US$ rate is missing
+// does the developer's own currency show instead. No price: "Ask for the price" / the no-price pin.
+const hasUsd = (l) => Number(l.usd) > 0;
+const hasPrice = (l) => hasUsd(l) || (l.usd == null && Number(l.priceFrom) > 0);
+const from = (lang) => tr(lang, 'Desde', 'From', 'A partir de');
+export const projectPrice = (l, lang) => (hasUsd(l)
+  ? `${from(lang)} ${fmtUsd(l.usd, lang)}`
+  : hasPrice(l) ? `${from(lang)} ${money(l.priceFrom, l.currency)}` : tr(lang, 'Consultar precio', 'Ask for the price', 'Consultar preço'));
+export const projectPriceSub = (l, lang) => (hasUsd(l) && fmtPyg(l.pyg, lang) ? fmtPyg(l.pyg, lang) : '');
+export const projectPill = (l) => (hasUsd(l) ? shortUsd(l.usd) : hasPrice(l) ? moneyShort(l.priceFrom, l.currency) : NO_PRICE_PIN);
 export function projectMeta(l, lang) {
   const parts = [STAGES[l.stage]?.[lang] || STAGES[l.stage]?.es || null];
   if (l.bedsMin != null && l.bedsMax != null && l.bedsMax > 0) parts.push(`${l.bedsMin === l.bedsMax ? l.bedsMax : `${l.bedsMin}–${l.bedsMax}`} ${tr(lang, 'dorm.', 'bed', 'dorm.')}`);
@@ -37,6 +47,7 @@ export function projectPopupHtml(l, lang) {
       <div style="font:600 10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;color:rgba(17,17,17,.55)">${esc(projectBadge(lang))}</div>
       <div style="font:700 15px 'Space Grotesk',sans-serif;margin-top:2px">${esc(l.name)}</div>
       <div style="font:600 13px 'Space Grotesk',sans-serif;margin-top:2px">${esc(projectPrice(l, lang))}</div>
+      ${projectPriceSub(l, lang) ? `<div style="font:500 11px 'Space Grotesk',sans-serif;color:rgba(17,17,17,.5)">${esc(projectPriceSub(l, lang))}</div>` : ''}
       <div style="font:400 11px 'Space Grotesk',sans-serif;color:rgba(17,17,17,.55);margin-top:2px">${esc([place(l), projectMeta(l, lang)].filter(Boolean).join(' · '))}</div>
     </div></a>`;
 }
@@ -58,6 +69,7 @@ export default function ProjectSearchCard({ l, lang, hot = false, onEnter, onLea
         {l.sponsored && <SponsoredPill lang={lang} className="mb-1" />}
         <div className="text-[17px] font-bold tracking-[-0.02em] line-clamp-1">{l.name}</div>
         <div className="text-[14px] font-semibold mt-[2px] whitespace-nowrap">{projectPrice(l, lang)}</div>
+        {projectPriceSub(l, lang) && <div className="text-[12px] font-medium text-ink/50 whitespace-nowrap">{projectPriceSub(l, lang)}</div>}
         {place(l) && <div className="text-[13px] font-medium text-ink/70 mt-[3px] line-clamp-1">{place(l)}</div>}
         <div className="text-[12px] text-ink/55 mt-[3px] line-clamp-1">{projectMeta(l, lang)}</div>
         {l.developer && <div className="text-[11.5px] font-medium text-ink/50 mt-1.5 line-clamp-1">{tr(lang, 'Por', 'By', 'Por')} {l.developer}</div>}
@@ -78,6 +90,7 @@ export function ProjectSearchCardMobile({ l, lang, onOpen }) {
         {l.sponsored && <SponsoredPill lang={lang} className="mb-1.5" />}
         <div className="text-[21px] font-bold tracking-[-0.02em] line-clamp-1">{l.name}</div>
         <div className="text-[15px] font-semibold mt-0.5">{projectPrice(l, lang)}</div>
+        {projectPriceSub(l, lang) && <div className="text-[13px] font-medium text-ink/50">{projectPriceSub(l, lang)}</div>}
         {place(l) && <div className="text-[13.5px] font-medium text-ink/70 mt-1 line-clamp-1">{place(l)}</div>}
         <div className="text-[13px] text-ink/55 mt-0.5 line-clamp-1">{projectMeta(l, lang)}</div>
         {l.developer && <div className="text-[12px] font-medium text-ink/50 mt-1.5 line-clamp-1">{tr(lang, 'Por', 'By', 'Por')} {l.developer}</div>}

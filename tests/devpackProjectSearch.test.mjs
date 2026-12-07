@@ -1,7 +1,7 @@
 // "Proyectos en desarrollo" as a Type in the property search (Roland 2026-12-02) — lib/devpack/projectSearch.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { searchProjects, projectPins, matchProjects, isProjectsType } from '../lib/devpack/projectSearch.js';
+import { searchProjects, projectPins, matchProjects, isProjectsType, projectRow } from '../lib/devpack/projectSearch.js';
 
 const P = (o) => ({ id: o.id, slug: o.id, citySlug: 'asuncion', name: o.name || o.id, city: 'Asunción', zone: o.zone || 'Villa Morra', currency: 'USD', priceFrom: 80000, bedsMin: 1, bedsMax: 3, lat: -25.29, lng: -57.58, photos: ['https://x/1.jpg'], developer: { brand: 'Dev SA' }, stage: 'presale', publishedAt: '2026-12-01', ...o });
 const list = [P({ id: 'a', priceFrom: 52800 }), P({ id: 'b', priceFrom: 250000, bedsMax: 2, zone: 'Carmelitas', publishedAt: '2026-12-03' }), P({ id: 'c', currency: 'PYG', priceFrom: 900000000, lat: null, lng: null }), P({ id: 'd', sponsored: true, publishedAt: '2026-11-01' })];
@@ -85,4 +85,19 @@ test('neighbourhood sponsors: one slot per developer (the zone is bought per pla
   const all = [D('a1', 'A', { zone: 'Lambaré', publishedAt: '2026-12-06' }), D('a2', 'A', { zone: 'Villa Morra', publishedAt: '2026-11-20' }), D('a3', 'A', { zone: 'Lambaré' }), D('b1', 'B', { sponsorSince: '2026-11-02' })];
   const top = searchProjects(all, {}, { zone: 'villa morra' }).listings.filter((x) => x.sponsored).map((x) => x.id);
   assert.deepEqual(top, ['a2', 'b1']);   // developer A's project in Villa Morra, then developer B
+});
+
+test('prices read like ordinary listings: US$ main price + local-currency sub line, both ways', () => {
+  const gs = projectRow({ id: 'g', name: 'G', priceFrom: 7_400_000_000, currency: 'PYG' }, 7400);
+  assert.equal(gs.usd, 1_000_000);
+  assert.equal(gs.pyg, 7_400_000_000);
+  const us = projectRow({ id: 'u', name: 'U', priceFrom: 152_000, currency: 'USD' }, 7400);
+  assert.equal(us.usd, 152_000);
+  assert.equal(us.pyg, 1_124_800_000);
+  const noRate = projectRow({ id: 'n', name: 'N', priceFrom: 152_000, currency: 'USD' }, null);
+  assert.equal(noRate.usd, 152_000);
+  assert.equal(noRate.pyg, null);
+  const none = projectRow({ id: 'x', name: 'X' }, 7400);
+  assert.equal(none.usd, null);
+  assert.equal(none.pyg, null);
 });
