@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quote, scheduleRanges } from '../lib/devPricing.js';
 import { parseUnitsCsv, CSV_TEMPLATE } from '../lib/devCsv.js';
+import { priceRange } from '../lib/devpack/view.js';
 import { DEFAULT_PLANS as PLANS, DEFAULT_PREPAY as PREPAY, DEFAULT_FOUNDING } from '../lib/devpack/core.js';
 
 const FOUNDING = { ...DEFAULT_FOUNDING, used: 3 };
@@ -53,4 +54,23 @@ test('CSV import: template parses, bad rows flagged', () => {
   assert.equal(bad.rows[0].unit.price, 300000000);
   assert.deepEqual(bad.rows[1].errors, ['tipo', 'm2', 'precio', 'disponibilidad']);
   assert.equal(parseUnitsCsv('a,b\n1,2').error, 'header');
+});
+
+test('CSV import: optional currency column (moneda)', () => {
+  const r = parseUnitsCsv(CSV_TEMPLATE);
+  assert.equal(r.rows[0].unit.currency, 'USD');
+  assert.equal(r.rows[1].unit.currency, 'PYG');
+  const old = parseUnitsCsv('tipo,dormitorios,baños,m2,precio,disponibilidad\nCasa,3,2,120,900000000,disponible');
+  assert.equal(old.rows[0].unit.currency, undefined);   // no column → the project's currency, as before
+  const us = parseUnitsCsv('tipo,dormitorios,baños,m2,precio,moneda,disponibilidad\nCasa,3,2,120,90000,US$,disponible\nCasa,3,2,120,90000,dolares,disponible\nCasa,3,2,120,90000,xx,disponible');
+  assert.equal(us.rows[0].unit.currency, 'USD');
+  assert.equal(us.rows[1].unit.currency, 'USD');
+  assert.deepEqual(us.rows[2].errors, ['moneda']);
+});
+
+test('project price range: one currency keeps it, mixed currencies use US$', () => {
+  assert.deepEqual(priceRange([]), { price_from: null, price_to: null });
+  assert.deepEqual(priceRange([{ price: 90000, currency: 'USD' }, { price: 120000, currency: 'usd' }]), { price_from: 90000, price_to: 120000, currency: 'USD' });
+  assert.deepEqual(priceRange([{ price: 700000000, currency: 'PYG' }, { price: 900000000, currency: 'PYG' }]), { price_from: 700000000, price_to: 900000000, currency: 'PYG' });
+  assert.deepEqual(priceRange([{ price: 90000, currency: 'USD', price_usd: 90000 }, { price: 730000000, currency: 'PYG', price_usd: 100000 }]), { price_from: 90000, price_to: 100000, currency: 'USD' });
 });

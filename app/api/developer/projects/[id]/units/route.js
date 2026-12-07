@@ -1,4 +1,4 @@
-// Add units to a project: POST { units: [{ label, type, beds, baths, m2, price, availability }] }
+// Add units to a project: POST { units: [{ label, type, beds, baths, m2, price, currency ('USD' | local), availability }] }
 // or { csv: "<spreadsheet text>" } (lib/devCsv.js columns). Each unit becomes a normal listing
 // (properties row, origin 'developer'). The plan's unit limit applies.
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';

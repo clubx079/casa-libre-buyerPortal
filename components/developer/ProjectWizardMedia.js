@@ -176,7 +176,7 @@ export default function MediaStep({ lang, project, setProject, f, setF, setErr, 
         <div className="flex flex-wrap items-center gap-3 text-[14px]">
           {project?.brochure_url
             ? <><a href={project.brochure_url} target="_blank" rel="noopener noreferrer" className="underline font-semibold">{tr(lang, 'Ver brochure', 'View brochure', 'Ver folheto')}</a><button type="button" onClick={() => remove('brochure')} className={btnGhost}>{tr(lang, 'Quitar', 'Remove', 'Remover')}</button></>
-            : <span className="text-ink/50">{tr(lang, 'Sin brochure', 'No brochure', 'Sem folheto')}</span>}
+            : <span className="text-ink/50">{tr(lang, 'Todavía no subiste un brochure', 'No brochure PDF uploaded yet', 'Nenhum folheto em PDF enviado ainda')}</span>}
           <label className={`${btnGhost} cursor-pointer`}>{tr(lang, 'Subir PDF', 'Upload PDF', 'Enviar PDF')}<input type="file" accept="application/pdf" className="hidden" onChange={(e) => { upload('brochure', e.target.files); e.target.value = ''; }} /></label>
         </div>
       </div>

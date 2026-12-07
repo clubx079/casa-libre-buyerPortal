@@ -209,51 +209,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
             <div className={`${card} p-5`}>
               <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '1. Elegí tu plan y el plazo', '1. Choose your plan and term', '1. Escolha seu plano e o prazo')}</h2>
               <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Mensual se cobra mes a mes. 6 y 12 meses se pagan por adelantado, con descuento, y se renuevan por el mismo plazo.', 'Monthly is charged month by month. 6 and 12 months are paid up front, with a discount, and renew for the same term.', 'Mensal é cobrado mês a mês. 6 e 12 meses são pagos adiantado, com desconto, e renovam pelo mesmo prazo.')}</p>
-              {/* the term (owner 2026-12-07: on the first page, with the plans) */}
-              <div role="radiogroup" aria-label={tr(lang, 'Plazo', 'Term', 'Prazo')} className="mb-4 inline-flex flex-wrap gap-1 rounded-full border border-ink/20 p-1">
-                {PREPAY.map((t) => {
-                  const on = months === t.months;
-                  return (
-                    <button type="button" role="radio" aria-checked={on} key={t.months} onClick={() => setMonths(t.months)}
-                      className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold ${on ? 'bg-ink text-paper' : 'text-ink/70 hover:bg-ink/5'}`}>
-                      {termLabel(lang, t)}
-                      {t.pct ? <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${on ? 'bg-paper text-ink' : 'bg-[#dcefe3] text-[#24533a]'}`}>−{t.pct}%</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="grid md:grid-cols-3 gap-3">
-                {PLANS.map((p) => {
-                  const on = p.code === planCode;
-                  const tq = quote(p, prepay, '', null);
-                  return (
-                    <button type="button" key={p.code} disabled={soon(p)} onClick={() => setPlanCode(p.code)}
-                      className={`text-left rounded-card border p-4 flex flex-col min-w-0 overflow-hidden ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-[24px]">
-                        <span className="font-bold text-[18px] tracking-head">{p.name}</span>
-                        {soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill> : p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
-                      </div>
-                      {/* list price crossed out on its own line, so a long price never runs out of the card */}
-                      <div className="mt-2 min-h-[18px] text-[13px] text-ink/40 line-through">{tq.termPrice < p.priceUsd ? usd(p.priceUsd) : ''}</div>
-                      <div className="flex flex-wrap items-baseline gap-x-1 leading-tight">
-                        <span className="text-[24px] font-bold tracking-head break-all">{usd(tq.termPrice)}</span>
-                        <span className="text-[13px] text-ink/55">/{tr(lang, 'mes', 'month', 'mês')}</span>
-                      </div>
-                      <div className="text-[12.5px] font-semibold text-ink/70">{tq.upfront
-                        ? tr(lang, `${usd(tq.today)} por adelantado por ${prepay.months} meses`, `${usd(tq.today)} up front for ${prepay.months} months`, `${usd(tq.today)} adiantado por ${prepay.months} meses`)
-                        : tr(lang, 'Cobro mensual', 'Charged monthly', 'Cobrança mensal')}</div>
-                      <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
-                      <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
-                        <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
-                        <li>{p.maxWhatsapp} WhatsApp</li>
-                      </ul>
-                      <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid content-start gap-1.5 flex-1">
-                        {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
-                      </ul>
-                    </button>
-                  );
-                })}
-              </div>
+              <PlanPicker lang={lang} plans={PLANS} prepays={PREPAY} months={months} setMonths={setMonths} selected={planCode} onSelect={setPlanCode} />
               {nav}
             </div>
           )}
@@ -316,6 +272,67 @@ function Checkout({ lang, data, savedCard, onDone }) {
 }
 
 // The order summary beside every checkout step.
+// The term (1 / 6 / 12 months) and the plan cards: checkout page 1 and the "Change plan" window
+// (owner 2026-12-07: the same view in both). current = { code } marks the plan the developer is on
+// ("Current plan", can't be picked).
+function PlanPicker({ lang, plans, prepays, months, setMonths, selected, onSelect, current = null }) {
+  const prepay = prepays.find((t) => t.months === months) || prepays[0];
+  const soon = (p) => p.comingSoon || !p.active;
+  return (
+    <>
+      <div role="radiogroup" aria-label={tr(lang, 'Plazo', 'Term', 'Prazo')} className="mb-4 inline-flex flex-wrap gap-1 rounded-full border border-ink/20 p-1">
+        {prepays.map((t) => {
+          const on = months === t.months;
+          return (
+            <button type="button" role="radio" aria-checked={on} key={t.months} onClick={() => setMonths(t.months)}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold ${on ? 'bg-ink text-paper' : 'text-ink/70 hover:bg-ink/5'}`}>
+              {termLabel(lang, t)}
+              {t.pct ? <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${on ? 'bg-paper text-ink' : 'bg-[#dcefe3] text-[#24533a]'}`}>−{t.pct}%</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid md:grid-cols-3 gap-3">
+        {plans.map((p) => {
+          const isCurrent = current?.code === p.code;
+          const off = soon(p) || isCurrent;
+          const on = !isCurrent && p.code === selected;
+          const tq = quote(p, prepay, '', null);
+          return (
+            <button type="button" key={p.code} disabled={off} onClick={() => onSelect(p.code)} aria-current={isCurrent || undefined}
+              className={`text-left rounded-card border p-4 flex flex-col min-w-0 overflow-hidden ${on ? 'border-ink border-2 shadow-hard-sm' : isCurrent ? 'border-ink/30 bg-bone' : 'border-ink/15 hover:border-ink/40'} ${soon(p) && !isCurrent ? 'opacity-60' : ''} ${off ? 'cursor-not-allowed' : ''}`}>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-[24px]">
+                <span className="font-bold text-[18px] tracking-head">{p.name}</span>
+                {isCurrent ? <Pill tone="ok">{tr(lang, 'Plan actual', 'Current plan', 'Plano atual')}</Pill>
+                  : soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill>
+                    : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill>
+                      : !current && p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
+              </div>
+              {/* list price crossed out on its own line, so a long price never runs out of the card */}
+              <div className="mt-2 min-h-[18px] text-[13px] text-ink/40 line-through">{tq.termPrice < p.priceUsd ? usd(p.priceUsd) : ''}</div>
+              <div className="flex flex-wrap items-baseline gap-x-1 leading-tight">
+                <span className="text-[24px] font-bold tracking-head break-all">{usd(tq.termPrice)}</span>
+                <span className="text-[13px] text-ink/55">/{tr(lang, 'mes', 'month', 'mês')}</span>
+              </div>
+              <div className="text-[12.5px] font-semibold text-ink/70">{tq.upfront
+                ? tr(lang, `${usd(tq.today)} por adelantado por ${prepay.months} meses`, `${usd(tq.today)} up front for ${prepay.months} months`, `${usd(tq.today)} adiantado por ${prepay.months} meses`)
+                : tr(lang, 'Cobro mensual', 'Charged monthly', 'Cobrança mensal')}</div>
+              <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
+              <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
+                <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
+                <li>{p.maxWhatsapp} WhatsApp</li>
+              </ul>
+              <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid content-start gap-1.5 flex-1">
+                {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
+              </ul>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function Summary({ lang, plan, prepay, q, founding, zone, zoneCity, onEdit }) {
   const edit = (k) => onEdit && <button type="button" onClick={() => onEdit(k)} className="ml-2 text-[12px] font-semibold underline text-ink/60 hover:text-ink">{tr(lang, 'Cambiar', 'Change', 'Mudar')}</button>;
   const N = q.billingMonths || 1;
@@ -385,6 +402,7 @@ function ManagePlan({ lang, data, opts, refresh }) {
   const ent = data.entitlement;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [change, setChange] = useState(null);   // the option being changed to
+  const [picking, setPicking] = useState(false); // the "Change plan" window (plans + term)
   const [msg, setMsg] = useState(null);         // { tone, text }
   const [busy, setBusy] = useState(false);
   const allowedFrom = opts.changeAllowedFrom;
@@ -461,6 +479,7 @@ function ManagePlan({ lang, data, opts, refresh }) {
           </dl>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link href="/cuenta/desarrollador/proyectos" className={btnPrimary}>{tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')}</Link>
+            {sub.status !== 'canceling' && others.length > 0 && <button onClick={() => setPicking(true)} className={btnGhost}>{tr(lang, 'Cambiar plan', 'Change plan', 'Mudar plano')}</button>}
             {['active', 'past_due'].includes(sub.status) && !sub.cancel_at_period_end && <button onClick={() => setCancelOpen(true)} className={btnGhost}>{tr(lang, 'Cancelar plan', 'Cancel plan', 'Cancelar plano')}</button>}
           </div>
         </div>
@@ -471,14 +490,8 @@ function ManagePlan({ lang, data, opts, refresh }) {
         </div>
       </div>
 
-      {sub.status !== 'canceling' && others.length > 0 && (
-        <>
-          <h2 className="text-[20px] font-bold tracking-head mb-3">{tr(lang, 'Cambiar de plan', 'Change plan', 'Mudar de plano')}</h2>
-          <div className="grid md:grid-cols-3 gap-4">
-            {others.map((o) => <ChangeCard key={o.code} lang={lang} o={o} pending={pending} allowedFrom={allowedFrom} isBank={isBank} bankUpgrade={opts.bankUpgrade} onPick={() => setChange(o)} />)}
-          </div>
-        </>
-      )}
+      {picking && <ChangePicker lang={lang} data={data} sub={sub} options={options} pending={pending} allowedFrom={allowedFrom} isBank={isBank} bankUpgrade={opts.bankUpgrade}
+        onClose={() => setPicking(false)} onPick={(o) => { setPicking(false); setChange(o); }} />}
 
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)}>
         <h2 className="text-[20px] font-bold tracking-head">{tr(lang, 'Cancelar plan', 'Cancel plan', 'Cancelar plano')}</h2>
@@ -502,7 +515,41 @@ function ManagePlan({ lang, data, opts, refresh }) {
   );
 }
 
-function ChangeCard({ lang, o, pending, allowedFrom, isBank, bankUpgrade, onPick }) {
+// "Change plan": the same plans + term view as checkout page 1, the current plan marked and not
+// pickable; the chosen plan's effect (pay the difference today / starts at the end of the period)
+// shows under the cards, and Continue opens the upgrade / downgrade step (ChangePanel).
+// A plan change keeps the term the developer pays on (sub.term_months).
+function ChangePicker({ lang, data, sub, options, pending, allowedFrom, isBank, bankUpgrade, onClose, onPick }) {
+  const PLANS = data.config.plans.filter((p) => p.active || p.comingSoon);
+  const PREPAY = data.config.prepay;
+  const curMonths = Number(sub.term_months) || 1;
+  const [months, setMonths] = useState(PREPAY.some((t) => t.months === curMonths) ? curMonths : PREPAY[0]?.months || 1);
+  const [selected, setSelected] = useState('');
+  const o = options.find((x) => x.code === selected && x.kind && x.kind !== 'same') || null;
+  const curTerm = PREPAY.find((t) => t.months === curMonths) || { months: curMonths };
+  return (
+    <Modal open wide onClose={onClose}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[20px] font-bold tracking-head">{tr(lang, 'Cambiar plan', 'Change plan', 'Mudar plano')}</h2>
+          <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Todos los precios en dólares estadounidenses (US$).', 'All prices in US dollars (US$).', 'Todos os preços em dólares americanos (US$).')}</p>
+        </div>
+        <button onClick={onClose} aria-label={tr(lang, 'Cerrar', 'Close', 'Fechar')} className="text-[22px] leading-none text-ink/50 hover:text-ink px-1">×</button>
+      </div>
+      <PlanPicker lang={lang} plans={PLANS} prepays={PREPAY} months={months} setMonths={setMonths} selected={selected} onSelect={setSelected} current={{ code: sub.plan_code }} />
+      {months !== curMonths && (
+        <p className="mt-3 text-[12.5px] text-ink/60">{tr(lang,
+          `Tu plan se paga ${curMonths === 1 ? 'mes a mes' : `cada ${curMonths} meses`}. Si cambiás de plan, seguís con ese mismo plazo (${termLabel(lang, curTerm).toLowerCase()}).`,
+          `Your plan is paid ${curMonths === 1 ? 'monthly' : `every ${curMonths} months`}. If you change plan, you keep that same term (${termLabel(lang, curTerm).toLowerCase()}).`,
+          `Seu plano é pago ${curMonths === 1 ? 'mês a mês' : `a cada ${curMonths} meses`}. Se você mudar de plano, continua com esse mesmo prazo (${termLabel(lang, curTerm).toLowerCase()}).`)}</p>
+      )}
+      {o ? <ChangeDetail lang={lang} o={o} pending={pending} allowedFrom={allowedFrom} isBank={isBank} bankUpgrade={bankUpgrade} onPick={() => onPick(o)} />
+        : <p className="mt-4 text-[13px] text-ink/55">{tr(lang, 'Elegí el plan nuevo.', 'Pick the new plan.', 'Escolha o novo plano.')}</p>}
+    </Modal>
+  );
+}
+
+function ChangeDetail({ lang, o, pending, allowedFrom, isBank, bankUpgrade, onPick }) {
   const up = o.upgrade; const down = o.downgrade;
   let body = null; let action = null;
   if (o.comingSoon) {
@@ -532,15 +579,15 @@ function ChangeCard({ lang, o, pending, allowedFrom, isBank, bankUpgrade, onPick
     body = ERR(lang, down.error);
   }
   return (
-    <div className={`${card} p-5 flex flex-col ${o.comingSoon ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-bold text-[18px] tracking-head">{o.name}</span>
-        {o.comingSoon ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : o.kind === 'upgrade' ? <Pill tone="ok">{tr(lang, 'Subir', 'Upgrade', 'Subir')}</Pill> : <Pill>{tr(lang, 'Bajar', 'Downgrade', 'Descer')}</Pill>}
+    <div className="mt-4 rounded-input border border-ink/15 bg-bone p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-[16px] tracking-head">{o.name}</span>
+          {o.kind === 'upgrade' ? <Pill tone="ok">{tr(lang, 'Subir', 'Upgrade', 'Subir')}</Pill> : <Pill>{tr(lang, 'Bajar', 'Downgrade', 'Descer')}</Pill>}
+        </div>
+        <div className="mt-1 text-[13px] text-ink/70 grid gap-1">{body}</div>
       </div>
-      <div className="mt-1"><span className="text-[22px] font-bold tracking-head">US${o.priceUsd}</span><span className="text-[13px] text-ink/55"> /{tr(lang, 'mes', 'month', 'mês')}</span></div>
-      <div className="text-[13px] text-ink/65">{projectsText(lang, o.maxProjects)} · {o.maxWhatsapp} WhatsApp{o.zones ? ` · ${tr(lang, 'zona patrocinada', 'sponsored zone', 'zona patrocinada')}` : ''}</div>
-      <div className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid gap-1 flex-1">{body}</div>
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="shrink-0">{action}</div>}
       {o.kind === 'upgrade' && isBank && !o.comingSoon && !bankUpgrade && <p className="mt-2 text-[11.5px] text-ink/45">{tr(lang, 'Pagás por transferencia: te enviamos la factura.', 'You pay by bank transfer: we send you the invoice.', 'Você paga por transferência: enviamos a fatura.')}</p>}
     </div>
   );

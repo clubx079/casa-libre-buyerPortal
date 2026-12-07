@@ -11,8 +11,20 @@ import { AVAILABILITY, money } from '@/lib/devpack/view';
 import { parseUnitsCsv, csvTemplateHref, CSV_COLUMNS } from '@/lib/devCsv';
 import { card, btnPrimary, btnGhost, eyebrow, input, label, api, ERR, wordList } from '@/components/developer/DevUi';
 import LoadingDots from '@/components/LoadingDots';
+import { COUNTRY } from '@/lib/country';
 
-const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', availability: 'available' };
+// Unit types (owner 2026-12-07: a dropdown, not free text)
+export const UNIT_TYPES = ['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse', 'Casa', 'Oficina', 'Local comercial', 'Cochera'];
+// Price in US$ by default, or the local currency; the other one is shown under the field (owner 2026-12-07)
+const LOCAL = COUNTRY.currencyCode || 'PYG';
+const CURRENCIES = LOCAL === 'USD' ? ['USD'] : ['USD', LOCAL];
+const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', currency: 'USD', availability: 'available' };
+const digitsOnly = (s) => Number(String(s || '').replace(/\D/g, '')) || 0;
+// the typed price in the other currency, or ''
+export function otherCurrency(price, currency, local, perUsd) {
+  if (!(price > 0) || !(perUsd > 0) || local === 'USD') return '';
+  return currency === 'USD' ? money(price * perUsd, local) : money(price / perUsd, 'USD');
+}
 const toView = (r) => ({ id: r.id, label: r.unit_label, type: r.property_type, beds: r.bedrooms, baths: Number(r.bathrooms), m2: Number(r.covered_area), price: Number(r.price), currency: r.currency, availability: r.unit_availability, listed: r.admin_status === 'active' });
 const cell = 'px-3 py-2.5 whitespace-nowrap';
 const small = 'w-full rounded-[10px] border border-ink/20 bg-card px-2 py-1.5 text-[13px] outline-none focus:border-ink';
@@ -25,6 +37,8 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
   const [badNew, setBadNew] = useState([]);   // fields of the new unit to fix (highlighted)
   const [csv, setCsv] = useState(null); // { name, error, rows }
   const [flash, setFlash] = useState('');
+  const [perUsd, setPerUsd] = useState(null);
+  useEffect(() => { fetch('/api/developer/fx').then((r) => (r.ok ? r.json() : null)).then((j) => setPerUsd(j?.perUsd || null)).catch(() => {}); }, []);
   const load = async () => {
     const r = await api(`/api/developer/projects/${project.id}`);
     const rows = r.ok ? r.units || [] : [];
@@ -50,7 +64,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
     await load(); return r.created.length;
   };
   const saveNew = async () => {
-    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: Number(String(adding.price).replace(/\D/g, '')), availability: adding.availability };
+    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: digitsOnly(adding.price), currency: adding.currency || 'USD', availability: adding.availability };
     if (room <= 0) { setErr(ERR(lang, 'unit_limit', { limit: maxUnits, left: 0 })); return; }
     const bad = [];
     if (!u.type) bad.push('tipo');
@@ -125,24 +139,47 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 ['label', tr(lang, 'Unidad (opcional)', 'Unit (optional)', 'Unidade (opcional)'), { placeholder: 'A-101' }],
-                ['type', tr(lang, 'Tipo', 'Type', 'Tipo'), { list: 'cl-unit-types', bad: 'tipo' }],
+                ['type', tr(lang, 'Tipo', 'Type', 'Tipo'), { options: UNIT_TYPES, bad: 'tipo' }],
                 ['beds', tr(lang, 'Dormitorios (0 = mono)', 'Bedrooms (0 = studio)', 'Quartos (0 = studio)'), { inputMode: 'numeric', bad: 'dormitorios' }],
                 ['baths', tr(lang, 'Baños', 'Bathrooms', 'Banheiros'), { inputMode: 'numeric', bad: 'baños' }],
                 ['m2', tr(lang, 'Superficie (m²)', 'Size (m²)', 'Área (m²)'), { inputMode: 'decimal', placeholder: tr(lang, 'Ej.: 65', 'e.g. 65', 'ex.: 65'), bad: 'm2' }],
-                ['price', tr(lang, `Precio (${project.currency || 'PYG'})`, `Price (${project.currency || 'PYG'})`, `Preço (${project.currency || 'PYG'})`), { inputMode: 'numeric', placeholder: tr(lang, 'Ej.: 650000000', 'e.g. 650000000', 'ex.: 650000000'), bad: 'precio' }],
               ].map(([k, l, o]) => (
-                <div key={k} className={k === 'price' ? 'col-span-2 md:col-span-1' : ''}>
+                <div key={k}>
                   <label className={label}>{l}</label>
-                  <input className={`${input} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]} list={o.list} inputMode={o.inputMode} placeholder={o.placeholder}
-                    onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); if (o.bad) setBadNew((b) => b.filter((x) => x !== o.bad)); }} />
+                  {o.options ? (
+                    <select className={`${input} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]}
+                      onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); setBadNew((b) => b.filter((x) => x !== o.bad)); }}>
+                      {o.options.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  ) : (
+                    <input className={`${input} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]} inputMode={o.inputMode} placeholder={o.placeholder}
+                      onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); if (o.bad) setBadNew((b) => b.filter((x) => x !== o.bad)); }} />
+                  )}
                 </div>
               ))}
+              {/* price: US$ by default or the local currency; the other one shows underneath */}
+              <div className="col-span-2 md:col-span-1">
+                <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
+                <div className="flex gap-2">
+                  {CURRENCIES.length > 1 && (
+                    <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} w-[92px] shrink-0 px-2`} value={adding.currency} onChange={(e) => setAdding({ ...adding, currency: e.target.value })}>
+                      {CURRENCIES.map((c) => <option key={c} value={c}>{c === 'USD' ? 'US$' : c}</option>)}
+                    </select>
+                  )}
+                  <input className={`${input} min-w-0 ${badNew.includes('precio') ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} inputMode="numeric"
+                    value={adding.price ? digitsOnly(adding.price).toLocaleString('es-PY') : ''}
+                    placeholder={adding.currency === 'USD' ? tr(lang, 'Ej.: 95.000', 'e.g. 95,000', 'ex.: 95.000') : tr(lang, 'Ej.: 650.000.000', 'e.g. 650,000,000', 'ex.: 650.000.000')}
+                    onChange={(e) => { setAdding({ ...adding, price: String(digitsOnly(e.target.value) || '') }); setBadNew((b) => b.filter((x) => x !== 'precio')); }} />
+                </div>
+                {otherCurrency(digitsOnly(adding.price), adding.currency, LOCAL, perUsd) && (
+                  <p className="mt-1 text-[12px] text-ink/55">≈ {otherCurrency(digitsOnly(adding.price), adding.currency, LOCAL, perUsd)}</p>
+                )}
+              </div>
               <div className="col-span-2 md:col-span-1">
                 <label className={label}>{tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}</label>
                 <select className={input} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
               </div>
             </div>
-            <datalist id="cl-unit-types">{['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse', 'Casa', 'Oficina', 'Local comercial', 'Cochera'].map((t) => <option key={t} value={t} />)}</datalist>
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={saveNew} className={btnPrimary}>{tr(lang, 'Agregar unidad', 'Add unit', 'Adicionar unidade')}</button>
               <button onClick={() => { setAdding(null); setBadNew([]); setErr(''); }} className={btnGhost}>{tr(lang, 'Cancelar', 'Cancel', 'Cancelar')}</button>
@@ -187,7 +224,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                             <td className={`px-2.5 py-1.5 ${bad('dormitorios')}`}>{show(r.unit.beds)}</td>
                             <td className={`px-2.5 py-1.5 ${bad('baños')}`}>{show(r.unit.baths)}</td>
                             <td className={`px-2.5 py-1.5 ${bad('m2')}`}>{show(r.unit.m2)}</td>
-                            <td className={`px-2.5 py-1.5 whitespace-nowrap ${bad('precio')}`}>{r.unit.price > 0 ? money(r.unit.price, project.currency) : '?'}</td>
+                            <td className={`px-2.5 py-1.5 whitespace-nowrap ${bad('precio')}`}>{r.unit.price > 0 ? money(r.unit.price, r.unit.currency || project.currency) : '?'}</td>
                             <td className={`px-2.5 py-1.5 ${bad('disponibilidad')}`}>{avLabel(r.unit.availability)}</td>
                             <td className="px-2.5 py-1.5 text-[#8a2c22] min-w-[220px]">{r.errors.length ? tr(lang, `Revisá ${wordList(lang, r.errors)}`, `Check ${wordList(lang, r.errors)}`, `Verifique ${wordList(lang, r.errors)}`) : ''}</td>
                           </tr>

@@ -207,11 +207,11 @@ export function PageHead({ title, sub, action }) {
   );
 }
 
-export function Modal({ open, onClose, children }) {
+export function Modal({ open, onClose, children, wide = false }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[120] bg-ink/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" onClick={onClose}>
-      <div className={`${card} w-full max-w-md p-6 shadow-hard`} onClick={(e) => e.stopPropagation()}>{children}</div>
+      <div className={`${card} w-full ${wide ? 'max-w-5xl max-h-[92vh] overflow-y-auto' : 'max-w-md'} p-6 shadow-hard`} onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }
