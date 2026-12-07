@@ -91,7 +91,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
   const pending = data.subscription?.status === 'incomplete' ? data.subscription : null;
   const ended = data.subscription?.status === 'canceled' ? data.subscription : null;
   const [planCode, setPlanCode] = useState(pending?.plan_code || 'destacado');
-  const [months, setMonths] = useState(pending?.term_months || 6);
+  const [months, setMonths] = useState(pending?.term_months || 1);   // monthly until they pick 6 / 12 months
   const [couponText, setCouponText] = useState(pending?.coupon_code || '');
   const [coupon, setCoupon] = useState(pending?.coupon_code || '');
   const [cardChoice, setCardChoice] = useState('saved');
@@ -123,6 +123,8 @@ function Checkout({ lang, data, savedCard, onDone }) {
     { key: 'pay', label: tr(lang, 'Pago', 'Payment', 'Pagamento') },
   ];
   const at = Math.max(0, STEPS.findIndex((s) => s.key === step));
+  const stepOk = { plan: !soon(plan), term: true, zone: !!zone, coupon: !coupon || q.valid, pay: true };
+  const reachable = (i) => STEPS.slice(0, i).every((x) => stepOk[x.key]);
   const go = (i) => { setErr(''); setPay(null); setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, i))].key); };
   const back = () => go(at - 1);
 
@@ -185,14 +187,14 @@ function Checkout({ lang, data, savedCard, onDone }) {
       {pending && <Note>{tr(lang, 'Tu pago anterior no se terminó. Revisá tu elección y pagá de nuevo.', "Your previous payment wasn't finished. Check your choices and pay again.", 'Seu pagamento anterior não foi concluído. Revise sua escolha e pague de novo.')}</Note>}
       {ended && <Note tone="neutral">{tr(lang, 'Tu plan anterior terminó. Tus proyectos siguen en Desarrollos sin los extras pagos; con un plan nuevo vuelven a tenerlos.', 'Your previous plan ended. Your projects stay in Developments without the paid extras; a new plan brings them back.', 'Seu plano anterior terminou. Seus projetos continuam em Lançamentos sem os extras pagos; um novo plano os traz de volta.')}</Note>}
 
-      {/* progress: done steps can be reopened */}
+      {/* progress: click any step whose earlier steps are complete */}
       <ol className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px]">
         {STEPS.map((s, i) => {
           const state = i < at ? 'done' : i === at ? 'now' : 'todo';
           return (
             <li key={s.key} className="flex items-center gap-2">
-              <button type="button" disabled={state === 'todo' || busy} onClick={() => go(i)}
-                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${state === 'now' ? 'border-ink bg-ink text-paper' : state === 'done' ? 'border-ink/40 text-ink hover:bg-ink/5' : 'border-ink/15 text-ink/40'}`}>
+              <button type="button" disabled={state === 'now' || !reachable(i) || busy} onClick={() => go(i)}
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 ${state === 'now' ? 'border-ink bg-ink text-paper' : state === 'done' ? 'border-ink/40 text-ink hover:bg-ink/5' : reachable(i) ? 'border-ink/25 text-ink/70 hover:bg-ink/5' : 'border-ink/15 text-ink/40'}`}>
                 <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${state === 'now' ? 'bg-paper text-ink' : state === 'done' ? 'bg-ink text-paper' : 'bg-ink/10 text-ink/50'}`}>{state === 'done' ? '✓' : i + 1}</span>
                 <span className="font-semibold">{s.label}</span>
               </button>
@@ -207,14 +209,14 @@ function Checkout({ lang, data, savedCard, onDone }) {
           {step === 'plan' && (
             <div className={`${card} p-5`}>
               <h2 className="text-[20px] font-bold tracking-head">{tr(lang, '1. Elegí tu plan', '1. Choose your plan', '1. Escolha seu plano')}</h2>
-              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Precio de lista por mes. El plazo y el cupón se eligen en los pasos siguientes.', 'List price per month. You pick the term and coupon in the next steps.', 'Preço de tabela por mês. O prazo e o cupom são escolhidos nos próximos passos.')}</p>
+              <p className="mt-1 mb-4 text-[13px] text-ink/55">{tr(lang, 'Precio de lista por mes. En el paso siguiente elegís cuánto tiempo: 1 mes, 6 meses o 12 meses.', 'List price per month. In the next step you choose how long: 1 month, 6 months or 12 months.', 'Preço de tabela por mês. No próximo passo você escolhe por quanto tempo: 1 mês, 6 meses ou 12 meses.')}</p>
               <div className="grid md:grid-cols-3 gap-3">
                 {PLANS.map((p) => {
                   const on = p.code === planCode;
                   return (
                     <button type="button" key={p.code} disabled={soon(p)} onClick={() => setPlanCode(p.code)}
                       className={`text-left rounded-card border p-4 flex flex-col ${on ? 'border-ink border-2 shadow-hard-sm' : 'border-ink/15 hover:border-ink/40'} ${soon(p) ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-[24px]">
                         <span className="font-bold text-[18px] tracking-head">{p.name}</span>
                         {soon(p) ? <Pill>{tr(lang, 'Próximamente', 'Coming soon', 'Em breve')}</Pill> : on ? <Pill tone="dark">{tr(lang, 'Elegido', 'Selected', 'Escolhido')}</Pill> : p.code === 'destacado' ? <Pill>{tr(lang, 'Más elegido', 'Most chosen', 'Mais escolhido')}</Pill> : null}
                       </div>
@@ -224,7 +226,7 @@ function Checkout({ lang, data, savedCard, onDone }) {
                         <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
                         <li>{p.maxWhatsapp} WhatsApp</li>
                       </ul>
-                      <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid gap-1.5 flex-1">
+                      <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid content-start gap-1.5 flex-1">
                         {perks(lang, p).map((x) => <li key={x} className="flex gap-2"><span className="text-ink/35">–</span><span>{x}</span></li>)}
                       </ul>
                     </button>
@@ -313,21 +315,23 @@ function Checkout({ lang, data, savedCard, onDone }) {
           )}
         </div>
 
-        <Summary lang={lang} plan={plan} prepay={prepay} q={q} founding={FOUNDING} zone={zone} zoneCity={zoneCity} />
+        <Summary lang={lang} plan={plan} prepay={prepay} q={q} founding={FOUNDING} zone={zone} zoneCity={zoneCity} onEdit={busy ? null : (k) => { setErr(''); setPay(null); setStep(k); }} />
       </div>
     </div>
   );
 }
 
 // The order summary beside every checkout step.
-function Summary({ lang, plan, prepay, q, founding, zone, zoneCity }) {
+function Summary({ lang, plan, prepay, q, founding, zone, zoneCity, onEdit }) {
+  const edit = (k) => onEdit && <button type="button" onClick={() => onEdit(k)} className="ml-2 text-[12px] font-semibold underline text-ink/60 hover:text-ink">{tr(lang, 'Cambiar', 'Change', 'Mudar')}</button>;
   const N = q.billingMonths || 1;
   const first = (q.schedule || []).slice(0, N);
   const line = (k, v, cls = '') => <div className={`flex justify-between gap-3 text-[13px] mt-1.5 ${cls}`}><span>{k}</span><span className="font-mono">{v}</span></div>;
   return (
     <div className={`${card} p-5 lg:sticky lg:top-6`}>
       <div className={`${eyebrow} mb-3`}>{tr(lang, 'Resumen', 'Summary', 'Resumo')}</div>
-      <div className="flex justify-between text-[14px] font-semibold"><span>{plan.name} · {termLabel(lang, prepay)}</span><span>{usd(plan.priceUsd)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
+      <div className="flex justify-between text-[14px] font-semibold"><span>{plan.name}{edit('plan')}</span><span>{usd(plan.priceUsd)}/{tr(lang, 'mes', 'mo', 'mês')}</span></div>
+      <div className="flex justify-between text-[13px] mt-1.5"><span>{tr(lang, 'Plazo', 'Term', 'Prazo')}: <b>{termLabel(lang, prepay)}</b>{edit('term')}</span></div>
       {prepay.pct > 0 && line(tr(lang, `Descuento por plazo −${prepay.pct}%`, `Term discount −${prepay.pct}%`, `Desconto por prazo −${prepay.pct}%`), `−${usd(plan.priceUsd - q.termPrice)}/${tr(lang, 'mes', 'mo', 'mês')}`, 'text-ink/60')}
       {q.coupon && line(tr(lang, `${founding.code} −${founding.pct}% (meses 1 a ${founding.months})`, `${founding.code} −${founding.pct}% (months 1 to ${founding.months})`, `${founding.code} −${founding.pct}% (meses 1 a ${founding.months})`), `−${usd(plan.priceUsd - q.couponPrice)}/${tr(lang, 'mes', 'mo', 'mês')}`, 'text-ink/60')}
       {plan.zones > 0 && line(tr(lang, 'Zona patrocinada', 'Sponsored zone', 'Zona patrocinada'), zone ? `${zone}${zoneCity ? `, ${zoneCity}` : ''}` : '—', 'text-ink/60')}
