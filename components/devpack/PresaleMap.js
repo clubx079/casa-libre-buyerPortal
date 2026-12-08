@@ -160,7 +160,7 @@ function PinCard({ p, lang, delivery, onClose }) {
       </div>
       <div className="flex gap-2 p-3">
         <Link href={projectUrl(p)} className="flex-1 inline-flex items-center justify-center h-[42px] bg-ink text-paper rounded-pill text-[14px] font-semibold">{tr(lang, 'Ver proyecto', 'View development', 'Ver projeto')}</Link>
-        <WaLink project={p} from="map" className="flex-1 inline-flex items-center justify-center gap-1.5 h-[42px] text-white rounded-pill text-[14px] font-semibold" style={{ background: '#25D366', border: '1.5px solid #111' }}><WaIcon />WhatsApp</WaLink>
+        {p.developer?.hasWhatsapp !== false && <WaLink project={p} from="map" className="flex-1 inline-flex items-center justify-center gap-1.5 h-[42px] text-white rounded-pill text-[14px] font-semibold" style={{ background: '#25D366', border: '1.5px solid #111' }}><WaIcon />WhatsApp</WaLink>}
       </div>
     </div>
   );

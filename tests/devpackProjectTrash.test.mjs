@@ -67,3 +67,11 @@ test('possible duplicate: any one difference (a detail or a unit) means it is no
   const asView = UNITS.map((u) => ({ type: u.property_type, beds: u.bedrooms, baths: u.bathrooms, studios: u.studios, m2: u.covered_area, price: u.price, currency: u.currency, availability: u.unit_availability, label: u.unit_label }));
   assert.equal(projectSignature(draft, asView), projectSignature(draft, UNITS));
 });
+
+test('a developer without a sales WhatsApp (imported, unclaimed) gets the call-back form (owner 2026-12-08)', async () => {
+  const { developerView } = await import('../lib/devpack/view.js');
+  assert.equal(developerView({ id: 'd', brand: 'X', sales_whatsapp: [] }).hasWhatsapp, false);
+  assert.equal(developerView({ id: 'd', brand: 'X', sales_whatsapp: null }).hasWhatsapp, false);
+  assert.equal(developerView({ id: 'd', brand: 'X', sales_whatsapp: ['+595981000000'] }).hasWhatsapp, true);
+  assert.equal(developerView({ id: 'd', brand: 'X' }).hasWhatsapp, true);   // column not read
+});

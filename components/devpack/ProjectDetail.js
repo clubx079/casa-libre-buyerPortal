@@ -7,7 +7,7 @@
 // same nav, breadcrumb, photo grid + lightbox, kicker / title / price line, specs rail, Google map,
 // contact card buttons and phone bottom bar. The WhatsApp tap is counted first, then the small form
 // (components/devpack/LeadModal.js) — leads come to Casa-Libre, never straight to the developer.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import ListingDescription from '@/components/ListingDescription';
@@ -20,6 +20,7 @@ import AuthButton from '@/components/AuthButton';
 import ShareButton from '@/components/ShareButton';
 import { STAGES, AVAILABILITY, unitsOf, groupUnits, availableUnits, money, deliveryLabel, goHref } from '@/lib/devpack/view';
 import { DevLogo, bedsLabel } from './ui';
+import SponsoredAd from '@/components/SponsoredAd';
 import LeadModal from './LeadModal';
 import ProjectSearchCard from './ProjectSearchCard';
 
@@ -58,7 +59,11 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
   const more = others.length ? others : nearby;
 
   // WhatsApp / "contact me": count the tap first, then the small form (Roland: capture the click, then the lead)
-  const contact = (kind, from, unit = null) => {
+  // no sales WhatsApp → every contact button opens the call-back form instead (owner 2026-12-08)
+  const hasWa = d?.hasWhatsapp !== false;
+  const adListing = useMemo(() => ({ id: String(p.id), city: p.city || '', barrio: p.zone || '' }), [p.id, p.city, p.zone]);
+  const contact = (asked, from, unit = null) => {
+    const kind = asked === 'whatsapp' && !hasWa ? 'callback' : asked;
     track('project_contact_click', { project_id: p.id, project_name: p.name, developer_id: p.developerId, unit_id: unit?.id || null, kind, from });
     // Our own count of the tap (before the form), with the id the form's lead will get: tap → form → WhatsApp.
     const ref = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
@@ -247,6 +252,9 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
             </>
           )}
 
+          {/* CasaLimpia & other advertisers in this project's area, like the property page (owner 2026-12-08) */}
+          <SponsoredAd placement="mobile" listing={adListing} lang={lang === 'en' ? 'en' : 'es'} wrapClassName="hidden max-[920px]:block mt-6" />
+
           {units.length > 0 && (
             <>
               <h2 id="unidades" className="text-[18px] font-bold tracking-head mt-7 mb-2.5 scroll-mt-6">{tr(lang, 'Unidades y precios', 'Units and prices', 'Unidades e preços')}</h2>
@@ -313,7 +321,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
             <button type="button" onClick={() => contact('whatsapp', 'card')}
               className="w-full flex items-center justify-center gap-2.5 px-[18px] py-[13px] rounded-pill text-[15px] font-semibold text-white transition-transform active:translate-x-[2px] active:translate-y-[2px]"
               style={{ background: '#25D366', border: '1.5px solid #111', boxShadow: '4px 4px 0 #111' }}>
-              <WaGlyph /> WhatsApp
+              {hasWa ? <><WaGlyph /> WhatsApp</> : tr(lang, 'Quiero que me contacten', 'Contact me', 'Quero ser contatado')}
             </button>
             {/* Developer's website (owner 2026-12-06: replaces "I'd rather be contacted"; only when there is one).
                 Through /api/proyectos/<id>/go: the visit is logged and the link carries our UTM tags. */}
@@ -338,6 +346,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
               </div>
             )}
           </div>
+          <SponsoredAd placement="sidebar" listing={adListing} lang={lang === 'en' ? 'en' : 'es'} className="mt-4 max-[920px]:hidden" />
           <div className="mt-4 text-center">
             <Link href={SEARCH} className="font-mono text-[11.5px] text-ink/55 hover:text-ink/80 underline underline-offset-2 decoration-ink/25">{tr(lang, 'Ver todos los proyectos en el mapa →', 'See all developments on the map →', 'Ver todos os lançamentos no mapa →')}</Link>
           </div>
@@ -351,7 +360,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
           <small className="block font-mono text-[10px] text-ink/50 truncate">{p.name} · {p.city}</small>
         </div>
         <button type="button" onClick={() => contact('whatsapp', 'sticky')} className="flex-1 flex items-center justify-center gap-2 px-3.5 py-3 rounded-pill text-[14px] font-semibold text-white" style={{ background: '#25D366', border: '1.5px solid #111' }}>
-          <WaGlyph /> WhatsApp
+          {hasWa ? <><WaGlyph /> WhatsApp</> : tr(lang, 'Quiero que me contacten', 'Contact me', 'Quero ser contatado')}
         </button>
       </div>
 
