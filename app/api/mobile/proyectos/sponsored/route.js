@@ -28,7 +28,7 @@ export async function GET(req) {
     // only developments IN that neighbourhood (or that city), like the website (owner 2026-12-07)
     const top = zoneSponsors(projects, p, { rate, zone, seed: rotationSeed(), area: { name: sp.get('zona') || '', kind: 'city', ring: null } });
     const origin = publicOrigin(req);
-    return NextResponse.json({ enabled: true, zone, projects: top.map((x) => ({ ...mobileProject(x, origin), sponsored: true })), items: [] }, { headers: H });
+    return NextResponse.json({ enabled: true, zone, projects: top.map((x) => ({ ...mobileProject(x, origin, rate), sponsored: true })), items: [] }, { headers: H });
   } catch {
     return NextResponse.json({ enabled: false, error: 'failed' }, { status: 500 });
   }
