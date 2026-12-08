@@ -28,7 +28,7 @@ export function NearbyProjects({ nearby, lang }) {
   return (
     <section className="mb-7 max-w-[62ch]" data-testid="nearby-projects">
       <div className="flex items-baseline justify-between gap-3 mb-2.5">
-        <h2 className="text-[18px] font-bold tracking-head">{tr(lang, 'Proyectos nuevos cerca', 'New developments nearby', 'Lançamentos perto')}</h2>
+        <h2 className="text-[18px] font-bold tracking-head">{tr(lang, 'Proyectos en desarrollo cerca', 'Development projects nearby', 'Lançamentos perto')}</h2>
       </div>
       <div className="grid gap-2.5">
         {nearby.map((p) => (

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }) {
   const cfg = await getConfig();
   const desc = (p.description || `${p.name}, proyecto nuevo en ${p.zone}, ${p.city}.`).slice(0, 160);
   return {
-    title: `${p.name} — proyecto nuevo en ${p.zone}, ${p.city}`,
+    title: `${p.name} — proyecto en desarrollo en ${p.zone}, ${p.city}`,
     description: desc,
     alternates: { canonical: projectPath(p) },
     openGraph: { title: p.name, description: desc, url: `${SITE}${projectPath(p)}`, images: p.photos.slice(0, 1) },

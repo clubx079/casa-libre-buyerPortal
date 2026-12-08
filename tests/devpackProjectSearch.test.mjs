@@ -1,7 +1,7 @@
 // "Proyectos en desarrollo" as a Type in the property search (Roland 2026-12-02) — lib/devpack/projectSearch.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { searchProjects, projectPins, matchProjects, isProjectsType, projectRow } from '../lib/devpack/projectSearch.js';
+import { searchProjects, projectPins, matchProjects, isProjectsType, projectRow, inPlace } from '../lib/devpack/projectSearch.js';
 
 const P = (o) => ({ id: o.id, slug: o.id, citySlug: 'asuncion', name: o.name || o.id, city: 'Asunción', zone: o.zone || 'Villa Morra', currency: 'USD', priceFrom: 80000, bedsMin: 1, bedsMax: 3, lat: -25.29, lng: -57.58, photos: ['https://x/1.jpg'], developer: { brand: 'Dev SA' }, stage: 'presale', publishedAt: '2026-12-01', ...o });
 const list = [P({ id: 'a', priceFrom: 52800 }), P({ id: 'b', priceFrom: 250000, bedsMax: 2, zone: 'Carmelitas', publishedAt: '2026-12-03' }), P({ id: 'c', currency: 'PYG', priceFrom: 900000000, lat: null, lng: null }), P({ id: 'd', sponsored: true, publishedAt: '2026-11-01' })];
@@ -60,13 +60,16 @@ test('neighbourhood search: up to 3 sponsors first, labelled; nothing outside th
     P({ id: 'farOrg', zone: 'Recoleta', name: 'Villa Morra Flats', lat: -25.31, lng: -57.59 }),   // name says Villa Morra, built outside
     P({ id: 'edge', zone: 'Villa Morra', lat: -25.40, lng: -57.70 }),   // pin a bit off, but its neighbourhood is Villa Morra
     S('other', { n: 5, sponsorZones: ['Carmelitas'], zone: 'Carmelitas', lat: -25.27, lng: -57.57 }),
+    P({ id: 'nextDoor', zone: 'Manorá', lat: -25.29, lng: -57.57 }),   // inside the rough outline, but its neighbourhood is Manorá
+    P({ id: 'noZone', zone: null, lat: -25.29, lng: -57.59 }),         // no neighbourhood: the outline decides
   ];
   const r = searchProjects(all, { q: 'Villa Morra', place: 'x' }, { zone: 'villa morra', area: VM, seed: 0 });
   assert.deepEqual(r.listings.slice(0, 3).map((x) => x.id), ['s1', 's2', 's3']);
   assert.ok(r.listings.slice(0, 3).every((x) => x.sponsored && x.hl));
   const ids = r.listings.map((x) => x.id);
   assert.ok(!ids.includes('far') && !ids.includes('farOrg') && !ids.includes('other'));   // nothing outside Villa Morra
-  assert.ok(ids.includes('edge'));
+  assert.ok(!ids.includes('nextDoor'));   // another neighbourhood, even inside the outline (owner 2026-12-08)
+  assert.ok(ids.includes('edge') && ids.includes('noZone'));
   assert.ok(r.listings.slice(3).every((x) => !x.sponsored && !x.hl));   // normal pins: no star
   assert.equal(r.sponsoredCount, 3);
   // more than 3 sponsors: they take turns over time
@@ -100,4 +103,18 @@ test('prices read like ordinary listings: US$ main price + local-currency sub li
   const none = projectRow({ id: 'x', name: 'X' }, 7400);
   assert.equal(none.usd, null);
   assert.equal(none.pyg, null);
+});
+
+test('neighbourhood / city outlines are rough: the development own neighbourhood or city decides', () => {
+  const ring = [[-57.60, -25.30], [-57.56, -25.30], [-57.56, -25.28], [-57.60, -25.28]];
+  const VMb = { name: 'Villa Morra', kind: 'barrio', ring };
+  assert.equal(inPlace({ zone: 'Villa  Morra', lat: -25.29, lng: -57.58 }, VMb), true);
+  assert.equal(inPlace({ zone: 'Manorá', lat: -25.29, lng: -57.58 }, VMb), false);
+  assert.equal(inPlace({ zone: 'villa morra', lat: -25.50, lng: -57.90 }, VMb), true);
+  assert.equal(inPlace({ zone: '', lat: -25.29, lng: -57.58 }, VMb), true);
+  assert.equal(inPlace({ zone: '', lat: -25.50, lng: -57.90 }, VMb), false);
+  const ASU = { name: 'Asunción', kind: 'city', ring };
+  assert.equal(inPlace({ city: 'Asuncion', zone: 'Manorá', lat: -25.9, lng: -57.9 }, ASU), true);
+  assert.equal(inPlace({ city: 'Luque', lat: -25.29, lng: -57.58 }, ASU), false);
+  assert.equal(inPlace({ city: '', lat: -25.29, lng: -57.58 }, ASU), true);
 });

@@ -47,7 +47,7 @@ const TXT = {
 
 // Same types as the desktop filter and the List-a-property form (lib/propertyTypeOptions.js).
 const TYPE_PILLS = PROPERTY_TYPES.map((t) => ({ k: t.key, es: t.es, en: t.en, pt: t.pt }));
-const typePillLabel = (k, lang) => { if (k === 'proyectos') return tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos'); const o = TYPE_PILLS.find((x) => x.k === k); return o ? o[lang] || o.es : ''; };
+const typePillLabel = (k, lang) => { if (k === 'proyectos') return tr(lang, 'Proyectos en desarrollo', 'Development projects', 'Lançamentos'); const o = TYPE_PILLS.find((x) => x.k === k); return o ? o[lang] || o.es : ''; };
 
 const priceBuckets = (mode, lang) => mode === 'alquiler'
   ? [{ k: 'p1', l: tr(lang, 'Hasta $500', 'Under $500', 'Até $500'), t: (v) => v < 500 },

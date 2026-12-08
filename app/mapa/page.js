@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata() {
   const cfg = await getConfig();
   return {
-    title: 'Mapa de pre-venta y proyectos nuevos',
+    title: 'Mapa de proyectos en desarrollo',
     description: 'Proyectos en preventa y en construcción en el mapa, con unidades disponibles, precios y fecha de entrega.',
     alternates: { canonical: '/mapa?tipo=preventa' },
     robots: cfg.mode === 'on' ? { index: true, follow: true } : { index: false, follow: false },

@@ -82,7 +82,7 @@ test('follow-up email: the admin prices, minimum terms and a call offer; no emoj
   assert.match(m.subject, /^Casa-Libre:/);
   assert.doesNotMatch(all, /baja|unsubscribe|darte de baja|[\u{1F300}-\u{1FAFF}]/iu);
   const en = followUpEmail({ ...lead, lang: 'en' }, plans);
-  assert.match(en.lines.join('\n'), /Destacado: US\$129\/month, 3-month minimum/);
+  assert.match(en.lines.join('\n'), /Featured: US\$129\/month, 3-month minimum/);   // plan names in the lead's language
   assert.ok(teamLines(lead, { country: 'Paraguay' }).includes('Interested in: Destacado'));
 });
 
@@ -94,4 +94,13 @@ test('sales page tiers: features only, never a price', () => {
   assert.equal(tiers[0].maxUnits, 20);
   assert.equal(tiers[1].maxUnits, 0);       // 0 = unlimited on the page
   assert.equal(tiers[2].comingSoon, true);
+});
+
+test('plan names follow the page language (cards, dropdown, follow-up email)', async () => {
+  const { tierName } = await import('../lib/devpack/salesTiers.js');
+  assert.equal(tierName('proyecto', 'Proyecto', 'en'), 'Project');
+  assert.equal(tierName('destacado', 'Destacado', 'pt'), 'Destaque');
+  assert.equal(tierName('lanzamiento', 'Lanzamiento', 'es'), 'Lanzamiento');
+  assert.equal(tierName('destacado', 'Destacado Plus', 'es'), 'Destacado Plus');   // the admin's name stays in Spanish
+  assert.equal(tierName('other', 'Other', 'en'), 'Other');
 });

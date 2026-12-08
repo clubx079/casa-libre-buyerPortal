@@ -89,7 +89,7 @@ export default function PresaleMap({ initialCity = '', projects: PROJECTS = [] }
         <div className="min-w-0">
           <div className="text-[12px] font-semibold uppercase tracking-label text-ink/45 mb-1">{tr(lang, 'Mapa', 'Map', 'Mapa')}</div>
           <h1 className="text-[clamp(26px,4.5vw,40px)] leading-[1.05] tracking-head font-bold">
-            {tr(lang, 'Pre-venta y', 'Pre-construction and', 'Pré-venda e')} <span className="font-serif italic font-normal">{tr(lang, 'proyectos nuevos', 'new developments', 'lançamentos')}</span>
+            {tr(lang, 'Proyectos', 'Development', '')} <span className="font-serif italic font-normal">{tr(lang, 'en desarrollo', 'projects', 'Lançamentos')}</span>
           </h1>
         </div>
         <div className="flex items-center gap-2">

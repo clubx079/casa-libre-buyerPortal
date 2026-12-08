@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
+import { tierName } from '@/lib/devpack/salesTiers';
 
 const C = COUNTRY.name;
 
@@ -21,7 +22,7 @@ function features(lang, t) {
   f.push(t.maxWhatsapp > 1 ? tr(lang, `Hasta ${t.maxWhatsapp} números de WhatsApp de ventas, se turnan las consultas`, `Up to ${t.maxWhatsapp} sales WhatsApp numbers, enquiries take turns`, `Até ${t.maxWhatsapp} números de WhatsApp de vendas, as consultas se alternam`) : tr(lang, '1 número de WhatsApp de ventas', '1 sales WhatsApp number', '1 número de WhatsApp de vendas'));
   if (t.logoPin) f.push(tr(lang, 'Pin destacado con tu logo en el mapa, en la web y en la app', 'A highlighted pin with your logo on the map, on the web and in the app', 'Pin destacado com seu logo no mapa, na web e no app'));
   if (t.zones) f.push(t.zones > 1 ? tr(lang, `Primeros lugares en ${t.zones} zonas por proyecto`, `Top places in ${t.zones} zones per project`, `Primeiros lugares em ${t.zones} zonas por projeto`) : tr(lang, 'Primeros lugares en la zona de tu proyecto', 'Top places in your project\'s zone', 'Primeiros lugares na zona do seu projeto'));
-  if (t.nearbyBox) f.push(tr(lang, 'Tu proyecto en "Proyectos nuevos cerca" de las propiedades de la zona', 'Your project in "New projects nearby" on the area\'s listings', 'Seu projeto em "Lançamentos perto" dos imóveis da região'));
+  if (t.nearbyBox) f.push(tr(lang, 'Tu proyecto en "Proyectos en desarrollo cerca" de las propiedades de la zona', 'Your project in "Development projects nearby" on the area\'s listings', 'Seu projeto em "Lançamentos perto" dos imóveis da região'));
   f.push(tr(lang, 'Reporte mensual: visitas, clics de WhatsApp y consultas', 'Monthly report: views, WhatsApp clicks and enquiries', 'Relatório mensal: visitas, cliques no WhatsApp e consultas'));
   f.push(t.minMonths > 1 ? tr(lang, `Plazo mínimo de ${t.minMonths} meses`, `${t.minMonths}-month minimum term`, `Prazo mínimo de ${t.minMonths} meses`) : tr(lang, 'Mes a mes, sin permanencia', 'Month to month, no minimum term', 'Mês a mês, sem fidelidade'));
   return f;
@@ -104,7 +105,7 @@ export default function DeveloperSales({ tiers = [] }) {
               <div key={t.code} className={`relative flex flex-col rounded-[20px] p-6 border ${star ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/15'}`}>
                 {star && <span className="absolute -top-3 left-6 px-3 py-1 rounded-pill bg-paper text-ink text-[11px] font-bold uppercase tracking-label border border-ink">{T('El más elegido', 'Most chosen', 'O mais escolhido')}</span>}
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[22px] font-bold tracking-head">{t.name}</h3>
+                  <h3 className="text-[22px] font-bold tracking-head">{tierName(t.code, t.name, lang)}</h3>
                   {t.comingSoon && <span className={`px-2.5 py-0.5 rounded-pill text-[11px] font-semibold ${star ? 'bg-paper/15' : 'bg-ink/8 text-ink/60'}`}>{T('Próximamente', 'Coming soon', 'Em breve')}</span>}
                 </div>
                 <p className={`text-[14px] mt-1.5 ${star ? 'text-paper/70' : 'text-ink/60'}`}>{tr(lang, blurb[0], blurb[1], blurb[2])}</p>
@@ -235,7 +236,7 @@ function SalesForm({ lang, tier, tiers, onClose }) {
             <div><label className="block text-[13px] font-semibold mb-1.5" htmlFor="ds-tier">{T('Plan que te interesa (opcional)', 'Plan you are interested in (optional)', 'Plano de interesse (opcional)')}</label>
               <select id="ds-tier" className={`${field} cl-select appearance-none pr-9`} value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>
                 <option value="">{T('Todavía no sé', 'Not sure yet', 'Ainda não sei')}</option>
-                {tiers.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+                {tiers.map((t) => <option key={t.code} value={t.code}>{tierName(t.code, t.name, lang)}</option>)}
               </select></div>
             {/* honeypot: hidden from people (off-screen, not focusable); bots fill it */}
             <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', top: 'auto', width: 1, height: 1, overflow: 'hidden' }}>

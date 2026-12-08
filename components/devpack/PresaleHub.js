@@ -39,8 +39,8 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
     .sort((a, b) => (Number(b.p.sponsored) - Number(a.p.sponsored)) || ((a.u.price ?? 0) - (b.u.price ?? 0)));
 
   const h1 = city
-    ? tr(lang, `Proyectos nuevos en ${city.name}`, `New developments in ${city.name}`, `Lançamentos em ${city.name}`)
-    : tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos');
+    ? tr(lang, `Proyectos en desarrollo en ${city.name}`, `Development projects in ${city.name}`, `Lançamentos em ${city.name}`)
+    : tr(lang, 'Proyectos en desarrollo', 'Development projects', 'Lançamentos');
   const mapHref = `/mapa?tipo=preventa${citySlug ? `&ciudad=${citySlug}` : ''}`;
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -50,7 +50,7 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
       <section className="mb-12">
         {city ? (
           <nav className="text-[12.5px] text-ink/50 mb-3" aria-label="breadcrumb">
-            <Link href="/proyectos" className="hover:text-ink">{tr(lang, 'Proyectos en desarrollo', 'Developments', 'Lançamentos')}</Link> <span aria-hidden="true">/</span> {city.name}
+            <Link href="/proyectos" className="hover:text-ink">{tr(lang, 'Proyectos en desarrollo', 'Development projects', 'Lançamentos')}</Link> <span aria-hidden="true">/</span> {city.name}
           </nav>
         ) : (
           <div className="text-[12px] font-semibold uppercase tracking-label text-ink/45 mb-3">{tr(lang, 'Pre-venta y en construcción', 'Pre-sale and under construction', 'Pré-venda e em construção')}</div>
@@ -88,7 +88,7 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
       {sponsored.length > 0 && (
         <section className="mb-14">
           <div className="flex items-baseline justify-between gap-3 mb-4">
-            <h2 className="text-[24px] md:text-[28px] font-bold tracking-head">{tr(lang, 'Proyectos destacados', 'Featured developments', 'Lançamentos em destaque')}</h2>
+            <h2 className="text-[24px] md:text-[28px] font-bold tracking-head">{tr(lang, 'Proyectos en desarrollo destacados', 'Featured development projects', 'Lançamentos em destaque')}</h2>
             <SponsoredTag />
           </div>
           <div className="grid gap-5 md:grid-cols-2">
@@ -162,7 +162,7 @@ export default function PresaleHub({ citySlug = '', projects: PROJECTS = [] }) {
 
       {/* (e) city pages */}
       <section className="mb-12">
-        <h2 className="text-[20px] font-bold tracking-head mb-3">{tr(lang, 'Proyectos por ciudad', 'Developments by city', 'Lançamentos por cidade')}</h2>
+        <h2 className="text-[20px] font-bold tracking-head mb-3">{tr(lang, 'Proyectos en desarrollo por ciudad', 'Development projects by city', 'Lançamentos por cidade')}</h2>
         <div className="flex flex-wrap gap-2.5">
           {CITIES.map((c) => (
             <Link key={c.slug} href={`/proyectos/${c.slug}`} className={`text-[13.5px] font-medium px-4 py-2 border rounded-pill ${c.slug === citySlug ? 'bg-ink text-paper border-ink' : 'bg-card border-ink/25'}`}>

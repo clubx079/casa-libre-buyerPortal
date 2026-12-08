@@ -172,13 +172,13 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
         </div>
       </nav>
 
-      {/* ── BREADCRUMB ── Home / Listings / New developments / City / Name */}
+      {/* ── BREADCRUMB ── Home / Listings / Development projects / City / Name */}
       <div className="px-5 md:px-9 pt-4 font-mono text-[12px] text-ink/50 flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <Link href="/" className="hover:underline">{tr(lang, 'Inicio', 'Home', 'Início')}</Link>
         <span className="text-ink/25">/</span>
         <Link href="/propiedades" className="hover:underline">{tr(lang, 'Propiedades', 'Listings', 'Imóveis')}</Link>
         <span className="text-ink/25">/</span>
-        <Link href={SEARCH} className="hover:underline">{tr(lang, 'Proyectos en desarrollo', 'New developments', 'Lançamentos')}</Link>
+        <Link href={SEARCH} className="hover:underline">{tr(lang, 'Proyectos en desarrollo', 'Development projects', 'Lançamentos')}</Link>
         {p.city && (<><span className="text-ink/25">/</span><Link href={`${SEARCH}&q=${encodeURIComponent(p.city)}`} className="hover:underline">{p.city}</Link></>)}
         <span className="text-ink/25">/</span>
         <span className="text-ink/70">{p.name}</span>
