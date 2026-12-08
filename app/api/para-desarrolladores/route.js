@@ -1,5 +1,5 @@
 // POST /api/para-desarrolladores — the "Contact sales for pricing" form on /para-desarrolladores
-// { name, company, email, phone, tier?, lang, page, token, website (honeypot), js }
+// { name, company, email, phone, tier?, lang, page, token, website (honeypot), js, ref (one id per form opening) }
 // 1) bot check (lib/devpack/salesLead.js botReasons + per-IP limit) → bots get the same "ok" answer,
 //    are saved with is_bot = true and are NOT forwarded anywhere;
 // 2) saved in dev_sales_leads (migration 042; without the table the emails still go out);
@@ -7,11 +7,11 @@
 // No email goes to the developer (owner 2026-12-08: never send them the pricing) — the team contacts them.
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
-import { insert, update } from '@/lib/db';
+import { insert, update, select } from '@/lib/db';
 import { getClientIP } from '@/lib/ip';
 import { COUNTRY } from '@/lib/country';
 import { emailTo } from '@/lib/devpack/account';
-import { parseSalesLead, botReasons, tooMany, teamRecipients, teamLines, formToken, TIER_NAMES } from '@/lib/devpack/salesLead';
+import { parseSalesLead, botReasons, tooMany, teamRecipients, teamLines, formToken, repeatQueries, TIER_NAMES } from '@/lib/devpack/salesLead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,8 +37,17 @@ export async function POST(req) {
   if (tooMany(ip)) bot.push('rate_limited');
   const lead = parsed.ok ? parsed.lead : { name: String(b.name || '').slice(0, 90), company: String(b.company || '').slice(0, 120), email: String(b.email || '').slice(0, 160), phone: String(b.phone || '').slice(0, 40), tier: null, lang: 'es', page: null };
 
+  // the same person again (double tap, retry, re-opened form): already saved + emailed → nothing new
+  const ref = /^[0-9a-f-]{36}$/i.test(String(b.ref || '')) ? String(b.ref) : null;
+  if (!bot.length && parsed.ok) {
+    for (const qs of repeatQueries({ ref, email: lead.email, phone: lead.phone })) {
+      const prev = await select('dev_sales_leads', qs).catch(() => []);
+      if (prev && prev.length) return out({ ok: true, repeat: true });
+    }
+  }
+
   const row = {
-    id: crypto.randomUUID(), name: lead.name || '-', company: lead.company || '-', email: lead.email || '-', phone: lead.phone || '-',
+    id: ref || crypto.randomUUID(), name: lead.name || '-', company: lead.company || '-', email: lead.email || '-', phone: lead.phone || '-',
     tier: lead.tier, lang: lead.lang, page_url: lead.page,
     ip_hash: ip ? crypto.createHash('sha256').update(`dev-sales|${ip}`).digest('hex').slice(0, 32) : null,
     user_agent: userAgent.slice(0, 300) || null, is_bot: bot.length > 0, bot_reasons: bot,

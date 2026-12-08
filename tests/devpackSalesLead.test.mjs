@@ -113,3 +113,16 @@ test('the developer never gets an email with the pricing (owner 2026-12-08): onl
   const page = readFileSync(new URL('../components/devpack/DeveloperSales.js', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /te enviamos los precios|email you the pricing|emailed you the pricing|send you the pricing/i);
 });
+
+// one lead per person (owner 2026-12-08)
+import { repeatQueries, REPEAT_MIN } from '../lib/devpack/salesLead.js';
+test('repeatQueries: same form id, or same email / phone within the window', () => {
+  const now = Date.parse('2026-12-08T20:00:00Z');
+  const qs = repeatQueries({ ref: '11111111-2222-4333-8444-555555555555', email: 'a@b.com', phone: '+595 981 000' }, now);
+  assert.equal(qs.length, 2);
+  assert.equal(qs[0], 'select=id&id=eq.11111111-2222-4333-8444-555555555555&limit=1');
+  assert.match(qs[1], /is_bot=eq\.false/);
+  assert.ok(qs[1].includes(`created_at=gte.${new Date(now - REPEAT_MIN * 60e3).toISOString()}`));
+  assert.ok(decodeURIComponent(qs[1]).includes('or=(email.eq."a@b.com",phone.eq."+595 981 000")'));
+  assert.equal(repeatQueries({ ref: 'nope', email: '', phone: '' }).length, 0);
+});

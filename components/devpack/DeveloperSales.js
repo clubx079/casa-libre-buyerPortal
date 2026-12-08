@@ -176,6 +176,9 @@ function SalesForm({ lang, tier, tiers, onClose }) {
   const [bad, setBad] = useState([]);
   const [err, setErr] = useState('');
   const first = useRef(null);
+  // one id per opening + a hard lock: a double tap / Enter + click can never send twice (owner 2026-12-08)
+  const refId = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null);
+  const sending = useRef(false);
   useEffect(() => {
     fetch('/api/para-desarrolladores', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => setToken(j?.token || '')).catch(() => {});
     first.current?.focus();
@@ -193,17 +196,19 @@ function SalesForm({ lang, tier, tiers, onClose }) {
     if (f.phone.replace(/\D/g, '').length < 7) miss.push('phone');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim())) miss.push('email');
     setBad(miss);
-    if (miss.length) return;
+    if (miss.length || sending.current) return;
+    sending.current = true;
     setState('sending');
     try {
       const r = await fetch('/api/para-desarrolladores', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...f, tier: f.tier || null, lang, page: window.location.href, token, website: hp, js: 1 }),
+        body: JSON.stringify({ ...f, tier: f.tier || null, lang, page: window.location.href, token, website: hp, js: 1, ref: refId.current }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setBad(j.fields || []); setErr(T('Revisá los datos marcados.', 'Check the highlighted fields.', 'Verifique os campos marcados.')); setState('form'); return; }
+      if (!r.ok) { sending.current = false; setBad(j.fields || []); setErr(T('Revisá los datos marcados.', 'Check the highlighted fields.', 'Verifique os campos marcados.')); setState('form'); return; }
       setState('done');
     } catch {
+      sending.current = false;   // same id on retry → still one lead
       setErr(T('No se pudo enviar. Probá de nuevo.', 'Could not send. Try again.', 'Não foi possível enviar. Tente de novo.')); setState('form');
     }
   };
