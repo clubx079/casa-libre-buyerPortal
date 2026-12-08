@@ -2,7 +2,6 @@
 // A development in the property search (Type "Proyectos en desarrollo", lib/devpack/projectSearch.js):
 // the list card, the map pin label and the map pop-up. Opens the project's own page.
 import Link from 'next/link';
-import ProjectSaveButton from './ProjectSaveButton';
 import { tr } from '@/lib/i18n';
 import { STAGES, money, moneyShort, deliveryLabel } from '@/lib/devpack/view';
 import { fmtUsd, fmtPyg, shortUsd, NO_PRICE_PIN } from '@/lib/ui';
@@ -65,7 +64,6 @@ export default function ProjectSearchCard({ l, lang, hot = false, onEnter, onLea
           ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={l.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
           : <span className="font-mono text-[10px] text-ink/45 text-center px-2">{l.name}</span>}
         <span className="absolute top-2 left-2 text-[10px] font-semibold bg-ink text-paper px-2.5 py-1 rounded-pill z-10">{projectBadge(lang)}</span>
-        {l.id ? <ProjectSaveButton id={l.id} from="search_card" className="absolute bottom-2 left-2 z-10" /> : null}
       </div>
       <div className="flex-1 min-w-0 pt-3.5 pb-4 px-4">
         {l.sponsored && <SponsoredPill lang={lang} className="mb-1" />}
@@ -87,7 +85,6 @@ export function ProjectSearchCardMobile({ l, lang, onOpen }) {
       <div className="relative h-[220px] cl-hatch">
         {l.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={l.image} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         <span className="absolute top-3 left-3 text-[12px] font-semibold bg-ink text-paper px-3 py-1.5 rounded-pill">{projectBadge(lang)}</span>
-        {l.id ? <ProjectSaveButton id={l.id} from="search_card_mobile" className="absolute top-3 right-3 z-10" /> : null}
       </div>
       <div className="px-4 pt-3.5 pb-4">
         {l.sponsored && <SponsoredPill lang={lang} className="mb-1.5" />}
