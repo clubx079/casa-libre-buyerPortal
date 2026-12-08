@@ -32,6 +32,9 @@ const cell = 'px-3 py-2.5 whitespace-nowrap';
 // One clean box for every dropdown (Roland 2026-12-07: the availability box looked doubled — the
 // browser's own select frame was drawn inside ours): no native frame, our own chevron, one width.
 const SELECT = 'cl-select appearance-none pr-8';
+// the shared input class is w-full; a fixed-width box beside another must drop it, or it takes the
+// whole row and squeezes its neighbour to a sliver (2026-12-08: price amount box vanished)
+const inputFixed = input.replace('w-full ', '');
 const small = `${SELECT} block rounded-[10px] border border-ink/20 bg-card pl-2.5 py-1.5 text-[13px] leading-5 outline-none focus:border-ink`;
 
 export default function ProjectUnits({ lang, project, plan, onChange }) {
@@ -166,15 +169,15 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                 </div>
               ))}
               {/* price: the local currency by default, or US$; the other one shows underneath */}
-              <div className="col-span-2 md:col-span-1">
+              <div className="col-span-2">
                 <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
                 <div className="flex gap-2">
                   {CURRENCIES.length > 1 && (
-                    <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} ${SELECT} w-[96px] shrink-0 pl-2.5`} value={adding.currency} onChange={(e) => setAdding({ ...adding, currency: e.target.value })}>
+                    <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${inputFixed} ${SELECT} w-[96px] shrink-0 pl-2.5`} value={adding.currency} onChange={(e) => setAdding({ ...adding, currency: e.target.value })}>
                       {CURRENCIES.map((c) => <option key={c} value={c}>{c === 'USD' ? 'US$' : c}</option>)}
                     </select>
                   )}
-                  <input className={`${input} min-w-0 ${badNew.includes('precio') ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} inputMode="numeric"
+                  <input className={`${input} flex-1 min-w-0 ${badNew.includes('precio') ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} inputMode="numeric"
                     value={adding.price ? digitsOnly(adding.price).toLocaleString('es-PY') : ''}
                     placeholder={adding.currency === 'USD' ? tr(lang, 'Ej.: 95.000', 'e.g. 95,000', 'ex.: 95.000') : tr(lang, 'Ej.: 650.000.000', 'e.g. 650,000,000', 'ex.: 650.000.000')}
                     onChange={(e) => { setAdding({ ...adding, price: String(digitsOnly(e.target.value) || '') }); setBadNew((b) => b.filter((x) => x !== 'precio')); }} />
