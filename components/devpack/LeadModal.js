@@ -11,6 +11,7 @@ import { tr } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
 import { COUNTRY } from '@/lib/country';
 import { waHref } from '@/lib/devpack/view';
+import { EMAIL_RE } from '@/lib/devpack/lead';
 import { DevLogo, WaIcon } from './ui';
 import LoadingDots from '@/components/LoadingDots';
 
@@ -22,6 +23,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
   const [lang] = useLang();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');   // optional (owner 2026-12-08)
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -36,7 +38,7 @@ export default function LeadModal({ project: p, ask, onClose }) {
   useEffect(() => {
     if (!open) return undefined;
     const s = readSaved();
-    setName(s.name || ''); setPhone(s.phone || ''); setMessage(''); setErr(''); setDone(false); setBusy(false);
+    setName(s.name || ''); setPhone(s.phone || ''); setEmail(s.email || ''); setMessage(''); setErr(''); setDone(false); setBusy(false);
     refRef.current = null;   // a new open = a new tap (ask.ref) = a new lead
     const t = setTimeout(() => first.current?.focus(), 60);
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -52,14 +54,15 @@ export default function LeadModal({ project: p, ask, onClose }) {
     e.preventDefault();
     if (name.trim().length < 2) { setErr(tr(lang, 'Escribí tu nombre.', 'Enter your name.', 'Digite seu nome.')); return; }
     if (phone.replace(/\D/g, '').length < 7) { setErr(tr(lang, 'Escribí un número válido.', 'Enter a valid number.', 'Digite um número válido.')); return; }
+    if (email.trim() && !EMAIL_RE.test(email.trim())) { setErr(tr(lang, 'Revisá tu email.', 'Check your email.', 'Confira seu email.')); return; }
     setErr('');
-    try { localStorage.setItem(SAVED, JSON.stringify({ name: name.trim(), phone: phone.trim() })); } catch { /* private mode */ }
+    try { localStorage.setItem(SAVED, JSON.stringify({ name: name.trim(), phone: phone.trim(), email: email.trim() })); } catch { /* private mode */ }
     // one id for this lead: made at the tap that opened this form (ask.ref, logged by the page), and carried by
     // the WhatsApp open too, so the admin's New development leads links tap → form → WhatsApp.
     // A second send from the same open form gets a fresh id (one lead row per id).
     const ref = (!refRef.current && ask.ref) || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null);
     refRef.current = ref;
-    const body = JSON.stringify({ name, phone, kind, unitId: unit?.id || null, message: message || null, source: ask.from || 'web', ref, page: window.location.href });
+    const body = JSON.stringify({ name, phone, email: email.trim() || null, kind, unitId: unit?.id || null, message: message || null, source: ask.from || 'web', ref, page: window.location.href });
     track('project_lead_form_submitted', props);
     if (kind === 'whatsapp') {
       // open WhatsApp inside the tap (popup blockers) and let the lead POST finish in the background
@@ -127,6 +130,10 @@ export default function LeadModal({ project: p, ask, onClose }) {
             <label className="block">
               <span className="block text-[12px] font-semibold uppercase tracking-label text-ink/50 mb-1">{tr(lang, 'Teléfono / WhatsApp', 'Phone / WhatsApp', 'Telefone / WhatsApp')}</span>
               <input className={input} value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder={COUNTRY.phonePrefix ? `+${COUNTRY.phonePrefix} …` : ''} required />
+            </label>
+            <label className="block">
+              <span className="block text-[12px] font-semibold uppercase tracking-label text-ink/50 mb-1">{tr(lang, 'Email (opcional)', 'Email (optional)', 'Email (opcional)')}</span>
+              <input className={input} value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={120} placeholder="nombre@email.com" />
             </label>
             {kind === 'callback' && (
               <label className="block">

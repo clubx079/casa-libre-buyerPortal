@@ -11,7 +11,7 @@ test('parseLead: name + phone required', () => {
   assert.deepEqual(parseLead({ name: 'Ana', phone: '12345' }).fields, ['phone']);
   const r = parseLead({ name: '  Ana   Gómez ', phone: '0981 123 456', kind: 'callback', message: 'Hola' }, { prefix: '595' });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.lead, { name: 'Ana Gómez', phone: '+595981123456', kind: 'callback', message: 'Hola', unitId: null, source: 'web' });
+  assert.deepEqual(r.lead, { name: 'Ana Gómez', phone: '+595981123456', email: null, kind: 'callback', message: 'Hola', unitId: null, source: 'web' });
 });
 
 test('parseLead: phone normalisation, kind and unit fallbacks', () => {
@@ -76,4 +76,12 @@ test('project-page lead form: saved for the admin only, no email to anyone (owne
   const route = readFileSync(new URL('../app/api/proyectos/[id]/lead/route.js', import.meta.url), 'utf8');
   assert.match(route, /insert\('dev_leads'/);
   assert.doesNotMatch(route, /emailTo\(|leadEmails\(|sendRenderedEmail/);
+});
+
+test('lead form: optional email (owner 2026-12-08)', async () => {
+  const { parseLead } = await import('../lib/devpack/lead.js');
+  const base = { name: 'Ana Pérez', phone: '0981 123 456', kind: 'whatsapp', source: 'app' };
+  assert.equal(parseLead(base, { prefix: '595' }).lead.email, null);
+  assert.equal(parseLead({ ...base, email: ' Ana@Example.com ' }, { prefix: '595' }).lead.email, 'ana@example.com');
+  assert.deepEqual(parseLead({ ...base, email: 'not-an-email' }, { prefix: '595' }), { ok: false, fields: ['email'] });
 });

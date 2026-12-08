@@ -1,4 +1,4 @@
-// Project-page lead form: POST /api/proyectos/<projectId>/lead  { name, phone, kind, unitId?, message?, source?, ref?, page? }
+// Project-page lead form: POST /api/proyectos/<projectId>/lead  { name, phone, email?, kind, unitId?, message?, source?, ref?, page? }
 // ref = the lead id made by the page (the WhatsApp tap that follows carries it, so the admin links the two);
 // page = the project page URL (its utm_*). Who / where / device / first visit (migration 037) are saved with it.
 // No account needed. Saves the lead (dev_leads, migration 030) — the admin shows it under New development
@@ -56,6 +56,7 @@ export async function POST(req, { params }) {
   const row = {
     ...(isUuid(b.ref) ? { id: b.ref } : {}),
     project_id: p.id, developer_id: p.developerId, property_id: unit?.id || null, kind: lead.kind, name: lead.name, phone: lead.phone,
+    ...(lead.email ? { email: lead.email } : {}),
     message: lead.message, source: lead.source, platform, visitor_hash: visitor, user_id: session?.uid || null,
   };
   const who = visitorInfo(req.headers, {
@@ -63,8 +64,14 @@ export async function POST(req, { params }) {
     userId: session?.uid, pageUrl: typeof b.page === 'string' ? b.page : null,
   });
   const { user_id: _u, ...track } = who;
-  const saved = await insert('dev_leads', [{ ...row, ...track }], { returning: 'minimal' }).then(() => true)
-    .catch(() => insert('dev_leads', [row], { returning: 'minimal' }).then(() => true).catch(() => false));
+  // Older databases: without migration 037 (tracking columns) and/or 043 (email) the row is still kept.
+  const { email: _e, ...rowNoEmail } = row;
+  const tries = [{ ...row, ...track }, row, ...(lead.email ? [{ ...rowNoEmail, ...track }, rowNoEmail] : [])];
+  let saved = false;
+  for (const r of tries) {
+    saved = await insert('dev_leads', [r], { returning: 'minimal' }).then(() => true).catch(() => false);
+    if (saved) break;
+  }
 
   // 2) no email to anyone: the lead is only kept for the admin (owner 2026-12-08)
 
