@@ -299,7 +299,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
                 {others.length ? tr(lang, `Otros proyectos de ${d?.brand || ''}`, `More by ${d?.brand || ''}`, `Outros lançamentos de ${d?.brand || ''}`) : tr(lang, `Más proyectos en ${p.city}`, `More developments in ${p.city}`, `Mais lançamentos em ${p.city}`)}
               </h2>
               <div className="flex flex-col gap-3">
-                {more.slice(0, 4).map((x) => <ProjectSearchCard key={x.id} l={{ ...x, href: `/proyectos/${x.citySlug}/${x.slug}`, image: x.photos?.[0] || null, neighborhood: x.zone, developer: x.developer?.brand }} lang={lang} onOpen={() => track('project_card_clicked', { project_id: x.id, from: 'project_page' })} />)}
+                {more.slice(0, 4).map((x) => <ProjectSearchCard key={x.id} l={{ ...x, href: `/proyecto/${x.id}`, image: x.photos?.[0] || null, neighborhood: x.zone, developer: x.developer?.brand }} lang={lang} onOpen={() => track('project_card_clicked', { project_id: x.id, from: 'project_page' })} />)}
               </div>
             </>
           )}

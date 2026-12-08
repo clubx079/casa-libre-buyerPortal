@@ -57,7 +57,7 @@ export default async function sitemap() {
       entries.push({ url: `${SITE}/proyectos`, lastModified: now, changeFrequency: 'daily', priority: 0.8 });
       entries.push({ url: `${SITE}/mapa?tipo=preventa`, lastModified: now, changeFrequency: 'daily', priority: 0.6 });
       for (const c of new Set(live.map((p) => p.citySlug))) entries.push({ url: `${SITE}/proyectos/${c}`, lastModified: now, changeFrequency: 'daily', priority: 0.7 });
-      for (const p of live) entries.push({ url: `${SITE}/proyectos/${p.citySlug}/${p.slug}`, lastModified: p.publishedAt ? new Date(p.publishedAt) : now, changeFrequency: 'weekly', priority: 0.7 });
+      for (const p of live) entries.push({ url: `${SITE}/proyecto/${p.id}`, lastModified: p.publishedAt ? new Date(p.publishedAt) : now, changeFrequency: 'weekly', priority: 0.7 });
       for (const slug of new Set(live.map((p) => p.developer?.slug).filter(Boolean))) entries.push({ url: `${SITE}/desarrolladores/${slug}`, lastModified: now, changeFrequency: 'weekly', priority: 0.5 });
     }
   } catch { /* developer tables missing — ship the rest */ }

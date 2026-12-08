@@ -1,6 +1,6 @@
 // /proyectos/<city> — opens the property search with Type = New developments, searched for that city
 // (the old per-city hub page is gone; see app/proyectos/page.js). A development's own page stays at
-// /proyectos/<city>/<project>.
+// /proyecto/<id> (the old /proyectos/<city>/<project> redirects there).
 import { permanentRedirect } from 'next/navigation';
 import { getLiveProjects } from '@/lib/devpack/data';
 

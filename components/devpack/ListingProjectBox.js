@@ -32,7 +32,7 @@ export function NearbyProjects({ nearby, lang }) {
       </div>
       <div className="grid gap-2.5">
         {nearby.map((p) => (
-          <Link key={p.id} href={`/proyectos/${p.citySlug}/${p.slug}`} className="flex gap-3 items-center rounded-[14px] border border-ink/15 bg-card p-2.5 hover:border-ink">
+          <Link key={p.id} href={`/proyecto/${p.id}`} className="flex gap-3 items-center rounded-[14px] border border-ink/15 bg-card p-2.5 hover:border-ink">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {p.photos?.[0] ? <img src={p.photos[0]} alt="" loading="lazy" className="w-[84px] h-[62px] rounded-[10px] object-cover flex-none bg-hatch1" /> : <span className="w-[84px] h-[62px] rounded-[10px] bg-hatch1 flex-none" />}
             <span className="min-w-0">

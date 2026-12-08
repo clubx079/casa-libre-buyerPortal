@@ -192,9 +192,12 @@ test('cancelled / ended / unpaid plan: the project stays on Developments, withou
   assert.equal(projectListed(project, developer, overdue), true);
   assert.equal(projectView(project, { developer, plan: P('destacado'), subs: overdue }).sponsored, false);
   // active plan: everything on
-  const active = [{ ...overdue[0], status: 'active', past_due_since: null }];
+  const active = [{ ...overdue[0], status: 'active', past_due_since: null, zone: 'Villa Morra' }];
   const on = projectView(project, { developer, plan: P('destacado'), subs: active });
   assert.equal(on.live && on.sponsored && on.logoPin && on.nearbyBox, true);
+  // a plan with a sponsored zone but none chosen (e.g. the imported developers): never "Sponsored" (owner 2026-12-08)
+  const noZone = projectView(project, { developer, plan: P('destacado'), subs: [{ ...active[0], zone: null }] });
+  assert.equal(noZone.sponsored, false); assert.equal(noZone.live, true);
   // not on the pages: never paid, paused over the limit, developer deleted, project not approved
   assert.equal(everPaid([{ status: 'incomplete', created_at: 'x' }]), false);
   assert.equal(projectListed(project, developer, [{ status: 'incomplete' }]), false);

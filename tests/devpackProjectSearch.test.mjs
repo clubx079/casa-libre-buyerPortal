@@ -15,7 +15,7 @@ test('one card per development, opening its own page; newest first, nobody spons
   assert.equal(r.sponsoredCount, 0);
   assert.ok(r.listings.every((x) => x.sponsored === false));
   assert.equal(r.listings[0].project, true);
-  assert.equal(r.listings[0].href, '/proyectos/asuncion/b');
+  assert.equal(r.listings[0].href, '/proyecto/b');
   assert.equal(r.listings[1].image, 'https://x/1.jpg');
 });
 

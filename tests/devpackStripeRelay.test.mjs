@@ -48,3 +48,12 @@ test('every developer-plan payment carries its country', () => {
   assert.match(billing, /cl_devpack: '1', developer_id: developer\.id, sub_id: row\.id, country: COUNTRY\.code/);
   assert.match(billing, /cl_devpack: '1', cl_devpack_upgrade: '1', developer_id: developer\.id, sub_id: row\.id, country: COUNTRY\.code/);
 });
+
+test('project pages live at /proyecto/<id>; the old /proyectos/<city>/<slug> redirects there', async () => {
+  const { projectPath } = await import('../lib/devpack/view.js');
+  assert.equal(projectPath({ id: 'abc-123', citySlug: 'asuncion', slug: 'torre' }), '/proyecto/abc-123');
+  const old = readFileSync(new URL('../app/proyectos/[ciudad]/[proyecto]/page.js', import.meta.url), 'utf8');
+  assert.match(old, /permanentRedirect\(/);
+  const page = readFileSync(new URL('../app/proyecto/[id]/page.js', import.meta.url), 'utf8');
+  assert.match(page, /x\.id === params\.id/);
+});
