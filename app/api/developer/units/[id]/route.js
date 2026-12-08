@@ -6,6 +6,7 @@ import { refreshProjectPrices, validUnit } from '@/lib/devpack/account';
 import { unitAdminStatus } from '@/lib/devpack/core';
 import { select, update, remove } from '@/lib/db';
 import { revalidateDevpack } from '@/lib/devpack/data';
+import { isDeletedProject } from '@/lib/devpack/projectTrash';
 import { getUsdToPyg } from '@/lib/fx';
 
 export const runtime = 'nodejs';
@@ -25,6 +26,7 @@ export async function PATCH(req, { params }) {
   const hit = await myUnit(ctx, params.id);
   if (!hit) return fail('not_found', 404);
   const { u, p } = hit;
+  if (isDeletedProject(p)) return fail('project_deleted', 409);
   const b = await readJson(req);
   const next = {
     type: b.type ?? u.property_type, beds: b.beds ?? u.bedrooms, baths: b.baths ?? Math.round(Number(u.bathrooms) || 1),
@@ -55,6 +57,7 @@ export async function DELETE(_req, { params }) {
   if (ctx.res) return ctx.res;
   const hit = await myUnit(ctx, params.id);
   if (!hit) return fail('not_found', 404);
+  if (isDeletedProject(hit.p)) return fail('project_deleted', 409);
   await remove('property_images', `property_id=eq.${hit.u.id}`).catch(() => {});
   await remove('properties', `id=eq.${hit.u.id}&origin=eq.developer`);
   await refreshProjectPrices(hit.p.id);

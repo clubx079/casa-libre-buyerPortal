@@ -16,6 +16,8 @@ import Link from 'next/link';
 import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
 import { STAGES, priceRangeShort, deliveryLabel } from '@/lib/devpack/view';
+import { duplicateOf } from '@/lib/devpack/projectDuplicates';
+import { isDeletedProject } from '@/lib/devpack/projectTrash';
 import { checkProjectLimit } from '@/lib/devpack/core';
 import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, projectGate } from '@/lib/devpack/projectWizard';
 import { useRouter } from 'next/navigation';
@@ -241,7 +243,10 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
   }
   if (limit) return <div className={`${card} p-6 max-w-lg`}><UpgradeOffer lang={lang} plan={dev?.plan || { name: limit.plan }} limit={limit} /></div>;
 
-  const locked = project && ['rejected', 'suspended'].includes(project.status);
+  const deletedNow = isDeletedProject(project);
+  const locked = project && (['rejected', 'suspended'].includes(project.status) || deletedNow);
+  // an exact copy of one of the developer's live projects: said, never blocked (owner 2026-12-08)
+  const dup = project && !deletedNow ? duplicateOf(project, units, dev?.projects || []) : null;
   const numbers = dev?.developer?.sales_whatsapp || [];
   const blockers = project ? submitBlockers(project, units) : [];
   const shownBlockers = sname === 'review' ? [...new Set([...blockers, ...errs.filter((x) => blockerText(lang, x)[1] !== 'review')])] : [];
@@ -255,6 +260,11 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
           : tr(lang, 'Cada proyecto nuevo pasa por revisión antes de publicarse.', 'Every new project is reviewed before it goes live.', 'Cada projeto novo passa por revisão antes de ser publicado.')}
         action={<Link href="/cuenta/desarrollador/proyectos" className={btnGhost}>{tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')}</Link>} />
 
+      {deletedNow && (
+        <div className="mb-4 max-w-3xl rounded-input border border-[#e8c4be] bg-[#f5dfdc] px-4 py-3 text-[13.5px] text-[#8a2c22]" data-testid="project-deleted">
+          {tr(lang, 'Este proyecto está en Eliminados: no se ve en el sitio. Recuperalo desde ', 'This project is in Deleted: it is not shown on the site. Recover it from ', 'Este projeto está em Excluídos: não aparece no site. Recupere-o em ')}<Link href="/cuenta/desarrollador/proyectos" className="underline font-semibold">{tr(lang, 'Mis proyectos', 'My projects', 'Meus projetos')}</Link>{tr(lang, ' para editarlo.', ' to edit it.', ' para editá-lo.')}
+        </div>
+      )}
       {project?.review_note && project.status === 'draft' && (
         <div className="mb-4 max-w-3xl rounded-input border border-[#e7cf9f] bg-[#f6ead2] px-4 py-3 text-[13.5px] text-[#7a5413]" data-testid="review-note">
           <b>{tr(lang, 'El equipo pidió cambios:', 'The team asked for changes:', 'A equipe pediu alterações:')}</b> {project.review_note}
@@ -375,6 +385,11 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
               </div>
             )}
 
+            {dup && (
+              <div className="rounded-input border border-[#e7cf9f] bg-[#f6ead2] px-4 py-3 text-[13.5px] text-[#7a5413]" data-testid="possible-duplicate">
+                <b>{tr(lang, 'Posible duplicado.', 'Possible duplicate.', 'Possível duplicata.')}</b> {tr(lang, `Todos los datos son iguales a tu proyecto publicado «${dup.name}». Igual podés enviarlo a revisión.`, `Every detail is the same as your live project "${dup.name}". You can still send it for review.`, `Todos os dados são iguais ao seu projeto publicado «${dup.name}». Você ainda pode enviá-lo para revisão.`)}
+              </div>
+            )}
             {project.status === 'draft' && (
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" onClick={submit} disabled={busy || blockers.some((b) => b !== 'photos_checking') || locked} className={btnPrimary}>{busy ? <LoadingDots /> : tr(lang, 'Enviar a revisión', 'Send for review', 'Enviar para revisão')}</button>

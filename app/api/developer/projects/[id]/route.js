@@ -1,8 +1,10 @@
-// One of my projects: GET (with units) · PATCH edit · DELETE (drafts only; its unit listings go with it).
+// One of my projects: GET (with units + possible live duplicate) · PATCH edit · DELETE = move to
+// My projects → Deleted (nothing is removed; POST ./restore brings it back — lib/devpack/projectTrash.js).
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
-import { getUnitsOf, propagateProject, refreshProjectPrices, uniqueProjectSlug, myProject } from '@/lib/devpack/account';
+import { getUnitsOf, propagateProject, refreshProjectPrices, uniqueProjectSlug, myProject, deleteProject, duplicateFor } from '@/lib/devpack/account';
+import { isDeletedProject } from '@/lib/devpack/projectTrash';
 import { parseProject, saveProjectRow } from '@/lib/devpack/projectInput';
-import { update, remove } from '@/lib/db';
+import { update } from '@/lib/db';
 import { COUNTRY } from '@/lib/country';
 import { revalidateDevpack } from '@/lib/devpack/data';
 
@@ -14,7 +16,9 @@ export async function GET(_req, { params }) {
   if (ctx.res) return ctx.res;
   const p = await myProject(ctx, params.id);
   if (!p) return fail('not_found', 404);
-  return json({ project: p, units: await getUnitsOf([p.id]) });
+  const units = await getUnitsOf([p.id]);
+  const duplicate = isDeletedProject(p) ? null : await duplicateFor(p, units, ctx.developer.id).catch(() => null);
+  return json({ project: p, units, duplicate });
 }
 
 export async function PATCH(req, { params }) {
@@ -23,6 +27,7 @@ export async function PATCH(req, { params }) {
   const p = await myProject(ctx, params.id);
   if (!p) return fail('not_found', 404);
   if (['rejected', 'suspended'].includes(p.status)) return fail('locked', 409, { status: p.status });
+  if (isDeletedProject(p)) return fail('project_deleted', 409);
   const { row, errors } = parseProject(await readJson(req), COUNTRY, { partial: true });
   if (errors.length) return fail('invalid', 400, { fields: errors });
   if ((row.name && row.name !== p.name) || (row.city_slug && row.city_slug !== p.city_slug)) row.slug = await uniqueProjectSlug(row.city_slug || p.city_slug, row.name || p.name, p.id);
@@ -39,8 +44,6 @@ export async function DELETE(_req, { params }) {
   if (ctx.res) return ctx.res;
   const p = await myProject(ctx, params.id);
   if (!p) return fail('not_found', 404);
-  if (p.status !== 'draft') return fail('only_drafts', 409, { status: p.status });
-  await remove('properties', `project_id=eq.${p.id}&origin=eq.developer`);
-  await remove('projects', `id=eq.${p.id}&status=eq.draft`);
-  return json({ ok: true });
+  const r = await deleteProject(p, ctx.developer);
+  return json(r);
 }

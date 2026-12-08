@@ -69,6 +69,8 @@ export const ERR = (lang, code, x = {}) => ({
   missing_fields: tr(lang, 'Faltan datos obligatorios.', 'Required details are missing.', 'Faltam dados obrigatórios.'),
   not_approved: tr(lang, 'Tu cuenta de desarrollador todavía no está aprobada.', 'Your developer account is not approved yet.', 'Sua conta ainda não foi aprovada.'),
   no_plan: tr(lang, 'Primero elegí un plan.', 'Choose a plan first.', 'Primeiro escolha um plano.'),
+  project_deleted: tr(lang, 'Este proyecto está en Eliminados. Recuperalo desde Mis proyectos para editarlo.', 'This project is in Deleted. Recover it from My projects to edit it.', 'Este projeto está em Excluídos. Recupere-o em Meus projetos para editá-lo.'),
+  not_deleted: tr(lang, 'Este proyecto no está eliminado.', 'This project is not deleted.', 'Este projeto não está excluído.'),
   project_limit: tr(lang, `Llegaste al límite de ${x.limit} proyectos de tu plan.`, `You reached your plan's ${x.limit}-project limit.`, `Você atingiu o limite de ${x.limit} projetos do seu plano.`),
   unit_limit: tr(lang, `Tu plan permite ${x.limit} unidades por proyecto (te quedan ${x.left}).`, `Your plan allows ${x.limit} units per project (${x.left} left).`, `Seu plano permite ${x.limit} unidades por projeto (restam ${x.left}).`),
   invalid: tr(lang, `Revisá ${wordList(lang, x.fields)}.`, `Please check ${wordList(lang, x.fields)}.`, `Verifique ${wordList(lang, x.fields)}.`),

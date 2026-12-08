@@ -4,6 +4,7 @@
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
 import { myProject, addUnits, getSubscriptions, openSub } from '@/lib/devpack/account';
 import { planByCode } from '@/lib/devpack/core';
+import { isDeletedProject } from '@/lib/devpack/projectTrash';
 import { parseUnitsCsv } from '@/lib/devCsv';
 
 export const runtime = 'nodejs';
@@ -15,6 +16,7 @@ export async function POST(req, { params }) {
   const p = await myProject(ctx, params.id);
   if (!p) return fail('not_found', 404);
   if (['rejected', 'suspended'].includes(p.status)) return fail('locked', 409, { status: p.status });
+  if (isDeletedProject(p)) return fail('project_deleted', 409);
   const sub = openSub(await getSubscriptions(ctx.developer.id));
   const plan = planByCode(ctx.cfg, sub?.plan_code);
   if (!plan) return fail('no_plan', 402);

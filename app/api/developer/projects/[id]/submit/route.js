@@ -5,7 +5,8 @@
 // Then: "approval needed" email to the team list (notifyTeam: new project, or re-sent after the
 // team asked for changes) and a confirmation email to the developer in the site's language.
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
-import { myProject, getUnitsOf, emailTo } from '@/lib/devpack/account';
+import { myProject, getUnitsOf, emailTo, duplicateFor } from '@/lib/devpack/account';
+import { isDeletedProject } from '@/lib/devpack/projectTrash';
 import { update } from '@/lib/db';
 import { notifyTeam, adminUrl } from '@/lib/devpack/notify';
 import { submitBlockers, isResubmission } from '@/lib/devpack/projectWizard';
@@ -26,6 +27,7 @@ export async function POST(req, { params }) {
   const lang = LANGS.includes(b.lang) ? b.lang : 'es';
   let p = await myProject(ctx, params.id);
   if (!p) return fail('not_found', 404);
+  if (isDeletedProject(p)) return fail('project_deleted', 409);
   if (p.status !== 'draft') return fail('not_draft', 409, { status: p.status });
   const units = await getUnitsOf([p.id]);
   // photos still waiting for the AI: check them now (AI down → they stay 'checking' and block)
@@ -36,6 +38,8 @@ export async function POST(req, { params }) {
   const missing = submitBlockers(p, units);
   if (missing.length) return fail('incomplete', 400, { missing, photos: photoSummary(p) });
 
+  // an exact copy of a live project is still sent (owner 2026-12-08); the team is told
+  const duplicate = await duplicateFor(p, units, ctx.developer.id).catch(() => null);
   const resent = isResubmission(p);
   const now = new Date().toISOString();
   const [next] = await update('projects', `id=eq.${p.id}&status=eq.draft`, { status: 'pending_review', submitted_at: now, updated_at: now });
@@ -53,6 +57,7 @@ export async function POST(req, { params }) {
       `City: ${[p.zone, p.city].filter(Boolean).join(', ')}`,
       `Units: ${units.length} · Photos and renders: ${photos.total}`,
       ...(resent && p.review_note ? [`Changes the team had asked for: ${p.review_note}`] : []),
+      ...(duplicate ? [`Possible duplicate: every detail is the same as their live project "${duplicate.name}".`] : []),
     ],
     cta: { label: 'Review in the admin', url: adminUrl('/developers') },
   }).catch(() => null);
@@ -70,5 +75,5 @@ export async function POST(req, { params }) {
       ],
       { label: tr(lang, 'Ver mis proyectos', 'See my projects', 'Ver meus projetos'), url: `${SITE()}/cuenta/desarrollador/proyectos` }).catch(() => null);
   }
-  return json({ ok: true, project: next });
+  return json({ ok: true, project: next, duplicate });
 }
