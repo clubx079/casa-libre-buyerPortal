@@ -23,11 +23,15 @@ import { photoSummary } from '@/lib/devpack/photoCheck';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, ReviewPill, api, ERR } from '@/components/developer/DevUi';
 import LocationStep from '@/components/developer/ProjectWizardLocation';
 import MediaStep from '@/components/developer/ProjectWizardMedia';
-import ProjectUnits from '@/components/developer/ProjectUnits';
+import ProjectUnits, { otherCurrency } from '@/components/developer/ProjectUnits';
 import LoadingDots from '@/components/LoadingDots';
 
 const MONTHS = { es: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], pt: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'] };
 const YEAR0 = new Date().getFullYear();
+// project price: the country's currency by default, or US$ (same as the units form)
+const LOCAL_CUR = COUNTRY.currencyCode || 'PYG';
+const PRICE_CURS = LOCAL_CUR === 'USD' ? ['USD'] : [LOCAL_CUR, 'USD'];
+const fmtDigits = (v) => { const d = String(v || '').replace(/\D/g, ''); return d ? Number(d).toLocaleString('es-PY') : ''; };
 const YEARS = Array.from({ length: 10 }, (_, i) => YEAR0 - 2 + i);
 // ?paso=<slug> (links in emails) ↔ step
 const SLUGS = { basics: 'datos', location: 'ubicacion', media: 'fotos', details: 'descripcion', units: 'unidades', review: 'revision' };
@@ -53,6 +57,7 @@ const blockerText = (lang, b) => ({
   location: [tr(lang, 'Falta la ubicación del proyecto.', 'The project location is missing.', 'Falta a localização do projeto.'), 'location'],
   description: [tr(lang, 'Falta la descripción.', 'The description is missing.', 'Falta a descrição.'), 'details'],
   units: [tr(lang, 'Cargá al menos una unidad.', 'Add at least one unit.', 'Cadastre pelo menos uma unidade.'), 'units'],
+  price: [tr(lang, 'Falta el precio del proyecto.', 'The project price is missing.', 'Falta o preço do projeto.'), 'details'],
 }[b] || [b, 'review']);
 
 // "You reached your plan limit" with the upgrade the server offered (core.upgradeOffer).
@@ -116,6 +121,8 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
   const [project, setProject] = useState(initial);
   const [units, setUnits] = useState(initialUnits);
   const [f, setF] = useState(() => formFromProject(initial));
+  const [perUsd, setPerUsd] = useState(null);   // exchange rate, for the "≈ other currency" line under the price
+  useEffect(() => { fetch('/api/developer/fx').then((r) => (r.ok ? r.json() : null)).then((j) => setPerUsd(j?.perUsd || null)).catch(() => {}); }, []);
   const [step, setStep] = useState(() => resumeStep(initial, initialUnits));
   const [errs, setErrs] = useState([]);
   const [err, setErr] = useState('');
@@ -303,6 +310,30 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
               <div><label className={label}>{tr(lang, 'Unidades en total (opcional)', 'Total units (optional)', 'Unidades no total (opcional)')}</label><input className={`${input} ${bad('totalUnits') ? 'border-[#8a2c22]' : ''}`} inputMode="numeric" value={f.totalUnits} onChange={(e) => setF({ ...f, totalUnits: e.target.value })} placeholder="96" /></div>
             </div>
             {(bad('floors') || bad('totalUnits')) && <p className="text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'Pisos y unidades: números enteros (o dejalos vacíos).', 'Floors and units: whole numbers (or leave them empty).', 'Andares e unidades: números inteiros (ou deixe vazio).')}</p>}
+            {/* price range (owner 2026-12-08) */}
+            <div>
+              <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
+              <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr_1fr] gap-3">
+                {PRICE_CURS.length > 1 ? (
+                  <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} cl-select appearance-none pr-8`} value={f.currency || LOCAL_CUR} onChange={(e) => setF({ ...f, currency: e.target.value })}>
+                    {PRICE_CURS.map((c) => <option key={c} value={c}>{c === 'USD' ? 'US$' : c}</option>)}
+                  </select>
+                ) : <div className={`${input} text-ink/60`}>US$</div>}
+                <div>
+                  <input className={`${input} ${bad('priceFrom') ? 'border-[#8a2c22]' : ''}`} inputMode="numeric" value={fmtDigits(f.priceFrom)} onChange={(e) => setF({ ...f, priceFrom: e.target.value.replace(/\D/g, '') })}
+                    placeholder={tr(lang, 'Desde (obligatorio)', 'From (required)', 'A partir de (obrigatório)')} aria-label={tr(lang, 'Precio desde', 'Price from', 'Preço a partir de')} />
+                  {otherCurrency(Number(f.priceFrom), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd) && <p className="mt-1 text-[12px] text-ink/55">≈ {otherCurrency(Number(f.priceFrom), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd)}</p>}
+                </div>
+                <div>
+                  <input className={`${input} ${bad('priceTo') ? 'border-[#8a2c22]' : ''}`} inputMode="numeric" value={fmtDigits(f.priceTo)} onChange={(e) => setF({ ...f, priceTo: e.target.value.replace(/\D/g, '') })}
+                    placeholder={tr(lang, 'Hasta (opcional)', 'To (optional)', 'Até (opcional)')} aria-label={tr(lang, 'Precio hasta', 'Price to', 'Preço até')} />
+                  {otherCurrency(Number(f.priceTo), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd) && <p className="mt-1 text-[12px] text-ink/55">≈ {otherCurrency(Number(f.priceTo), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd)}</p>}
+                </div>
+              </div>
+              {bad('priceFrom') && <p className="mt-1 text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'Escribí el precio desde (el de la unidad más barata).', 'Enter the starting price (the cheapest unit).', 'Informe o preço a partir de (a unidade mais barata).')}</p>}
+              {bad('priceTo') && <p className="mt-1 text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'El precio hasta tiene que ser mayor que el precio desde.', 'The "to" price must be higher than the "from" price.', 'O preço até deve ser maior que o preço a partir de.')}</p>}
+              <p className="mt-1.5 text-[12px] text-ink/50">{tr(lang, 'Cuando cargues unidades con precio, este rango se actualiza solo con sus precios.', 'Once you add priced units, this range updates from their prices automatically.', 'Quando você cadastrar unidades com preço, esta faixa se atualiza sozinha.')}</p>
+            </div>
           </div>
         )}
 

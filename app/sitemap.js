@@ -19,7 +19,7 @@ export default async function sitemap() {
     ['/vender', 0.8, 'monthly'], ['/publicar', 0.7, 'monthly'], ['/nuestra-historia', 0.6, 'monthly'], ['/newsletter', 0.6, 'weekly'], ...editions.slice(1).map((e) => [`/newsletter/${e.date}`, 0.4, 'yearly']),
     ['/como-funciona', 0.6, 'monthly'], ['/preguntas-frecuentes', 0.6, 'monthly'], ['/guias', 0.7, 'weekly'], ['/contacto', 0.5, 'monthly'],
     ['/terminos', 0.3, 'yearly'], ['/privacidad', 0.3, 'yearly'],
-    ['/empresas', 0.7, 'monthly'], ['/administracion-de-propiedades', 0.6, 'monthly'], ['/descargar', 0.6, 'monthly'],
+    ['/empresas', 0.7, 'monthly'], ['/para-desarrolladores', 0.7, 'monthly'], ['/administracion-de-propiedades', 0.6, 'monthly'], ['/descargar', 0.6, 'monthly'],
   ];
   staticPaths.forEach(([p, priority, changeFrequency]) => entries.push({ url: `${SITE}${p}`, lastModified: now, changeFrequency, priority }));
   CITIES.forEach((c) => entries.push({ url: `${SITE}/propiedades-en/${c.slug}`, lastModified: now, changeFrequency: 'daily', priority: 0.6 }));

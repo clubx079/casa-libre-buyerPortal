@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeConfig, canSee, planByCode, termByMonths, addMonths, entitlement, features, paidPatch, failedPatch, graceDay,
-  canCancel, amountForMonth, foundingUsed, checkProjectLimit, checkUnitLimit, upgradeOffer, unitAdminStatus, rotate,
+  canCancel, amountForMonth, foundingUsed, checkProjectLimit, checkUnitLimit, upgradeOffer, unitCap, unitAdminStatus, rotate,
   rotationSeed, topSponsored, searchZone, haversineKm, nearbyProjects, pickWaNumber, waMessage, waUrl, currentSubscription,
 } from '../lib/devpack/core.js';
 import { quote } from '../lib/devPricing.js';
@@ -20,20 +20,20 @@ test('config: missing row = off; hidden only for allow_emails', () => {
   assert.equal(canSee(cfg, null), true);
 });
 
-test('prices from the config: Destacado 6 months + FUNDADOR = 1675.80 up front (3 x 199.50 + 3 x 359.10)', () => {
+test('prices from the config: Destacado 6 months + FUNDADOR = 541.80 up front (3 x 64.50 + 3 x 116.10)', () => {
   const f = { ...cfg.founding, used: 0 };
   const q = quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 6), 'fundador', f);
   assert.equal(q.valid, true);
-  assert.equal(q.today, 1675.8);
-  assert.equal(q.periodPrice, 2154.6);
-  assert.deepEqual(q.schedule.map((r) => r.amount), [199.5, 199.5, 199.5, 359.1, 359.1, 359.1]);
-  assert.equal(amountForMonth(q, 1), 199.5);
-  assert.equal(amountForMonth(q, 4), 359.1);
-  assert.equal(amountForMonth(q, 9), 359.1);   // after the commitment the term price carries on
-  assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 1), 'FUNDADOR', f).today, 199.5);   // Roland's acceptance check
+  assert.equal(q.today, 541.8);
+  assert.equal(q.periodPrice, 696.6);
+  assert.deepEqual(q.schedule.map((r) => r.amount), [64.5, 64.5, 64.5, 116.1, 116.1, 116.1]);
+  assert.equal(amountForMonth(q, 1), 64.5);
+  assert.equal(amountForMonth(q, 4), 116.1);
+  assert.equal(amountForMonth(q, 9), 116.1);   // after the commitment the term price carries on
+  assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 1), 'FUNDADOR', f).today, 64.5);   // Roland's acceptance check
   assert.equal(quote(planByCode(cfg, 'destacado'), termByMonths(cfg, 6), 'FUNDADOR', { ...f, used: 10 }).error, 'soldOut');
-  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).termPrice, 126.65);
-  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).today, 1519.8);   // 12 x 126.65 up front
+  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).termPrice, 41.65);
+  assert.equal(quote(planByCode(cfg, 'proyecto'), termByMonths(cfg, 12), '', f).today, 499.8);   // 12 x 41.65 up front
 });
 
 test('admin-edited prices flow through (no release needed)', () => {
@@ -130,11 +130,15 @@ test('limits: Proyecto 1 project, Destacado 3; the 4th is blocked with an upgrad
   assert.equal(d4.upgrade.code, 'lanzamiento');
   assert.equal(d4.upgrade.comingSoon, true);
   assert.equal(checkProjectLimit(cfg, null, 0).error, 'no_plan');
-  assert.equal(checkUnitLimit(cfg, proyecto, 49, 1).ok, true);
-  const u = checkUnitLimit(cfg, proyecto, 45, 10);
+  // Roland's pricing: Proyecto 20 units per project, Destacado / Lanzamiento unlimited (maxUnits 0)
+  assert.equal(checkUnitLimit(cfg, proyecto, 19, 1).ok, true);
+  const u = checkUnitLimit(cfg, proyecto, 15, 10);
   assert.equal(u.error, 'unit_limit');
   assert.equal(u.left, 5);
   assert.equal(upgradeOffer(cfg, 'proyecto', 'units').code, 'destacado');
+  const big = checkUnitLimit(cfg, destacado, 5000, 400);
+  assert.equal(big.ok, true); assert.equal(big.unlimited, true);
+  assert.equal(unitCap(destacado), Infinity); assert.equal(unitCap(proyecto), 20); assert.equal(unitCap(null), 0);
 });
 
 test('units stay listed whatever the plan; sold or unapproved → off', () => {

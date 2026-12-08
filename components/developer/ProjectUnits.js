@@ -12,6 +12,7 @@ import { parseUnitsCsv, csvTemplateHref, CSV_COLUMNS } from '@/lib/devCsv';
 import { card, btnPrimary, btnGhost, eyebrow, input, label, api, ERR, wordList } from '@/components/developer/DevUi';
 import LoadingDots from '@/components/LoadingDots';
 import { COUNTRY } from '@/lib/country';
+import { unitCap } from '@/lib/devpack/core';
 
 // Unit types (owner 2026-12-07: a dropdown, not free text)
 export const UNIT_TYPES = ['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse', 'Casa', 'Oficina', 'Local comercial', 'Cochera'];
@@ -28,7 +29,10 @@ export function otherCurrency(price, currency, local, perUsd) {
 }
 const toView = (r) => ({ id: r.id, label: r.unit_label, type: r.property_type, beds: r.bedrooms, baths: Number(r.bathrooms), m2: Number(r.covered_area), price: Number(r.price), currency: r.currency, availability: r.unit_availability, listed: r.admin_status === 'active' });
 const cell = 'px-3 py-2.5 whitespace-nowrap';
-const small = 'w-full rounded-[10px] border border-ink/20 bg-card px-2 py-1.5 text-[13px] outline-none focus:border-ink';
+// One clean box for every dropdown (Roland 2026-12-07: the availability box looked doubled — the
+// browser's own select frame was drawn inside ours): no native frame, our own chevron, one width.
+const SELECT = 'cl-select appearance-none pr-8';
+const small = `${SELECT} block rounded-[10px] border border-ink/20 bg-card pl-2.5 py-1.5 text-[13px] leading-5 outline-none focus:border-ink`;
 
 export default function ProjectUnits({ lang, project, plan, onChange }) {
   const [units, setUnits] = useState([]);
@@ -50,7 +54,8 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
 
   if (!loaded) return <LoadingDots block />;
 
-  const maxUnits = plan?.maxUnits ?? 0;
+  const maxUnits = unitCap(plan);              // Infinity = unlimited (Destacado / Lanzamiento)
+  const unlimited = maxUnits === Infinity;
   const room = maxUnits - units.length;
   const avLabel = (k) => AVAILABILITY[k][lang] || AVAILABILITY[k].es;
   const post = async (list) => {
@@ -103,7 +108,9 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
 
   return (
     <div>
-      <p className="mb-3 text-[13px] text-ink/55">{tr(lang, `${units.length} de ${maxUnits} unidades por proyecto en tu plan ${plan?.name || ''}`, `${units.length} of ${maxUnits} units per project on your ${plan?.name || ''} plan`, `${units.length} de ${maxUnits} unidades por projeto no seu plano ${plan?.name || ''}`)}</p>
+      <p className="mb-3 text-[13px] text-ink/55">{unlimited
+        ? tr(lang, `${units.length} unidades · unidades ilimitadas en tu plan ${plan?.name || ''}`, `${units.length} units · unlimited units on your ${plan?.name || ''} plan`, `${units.length} unidades · unidades ilimitadas no seu plano ${plan?.name || ''}`)
+        : tr(lang, `${units.length} de ${maxUnits} unidades por proyecto en tu plan ${plan?.name || ''}`, `${units.length} of ${maxUnits} units per project on your ${plan?.name || ''} plan`, `${units.length} de ${maxUnits} unidades por projeto no seu plano ${plan?.name || ''}`)}</p>
       {flash && <div className="mb-4 rounded-input bg-[#e3efe6] text-[#24533a] px-3.5 py-2 text-[13px]">{flash}</div>}
       {err && <div className="mb-4 rounded-input bg-[#f5dfdc] text-[#8a2c22] px-3.5 py-2 text-[13px]">{err}</div>}
 
@@ -123,7 +130,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                   <td className={cell}>{u.m2}</td>
                   <td className={cell}>{money(u.price, u.currency)}</td>
                   <td className={cell}>
-                    <select value={u.availability} onChange={(e) => setAvailability(u, e.target.value)} className={`${small} w-[130px]`} aria-label={tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}>
+                    <select value={u.availability} onChange={(e) => setAvailability(u, e.target.value)} className={`${small} w-[140px]`} aria-label={tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}>
                       {Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}
                     </select>
                   </td>
@@ -148,7 +155,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                 <div key={k}>
                   <label className={label}>{l}</label>
                   {o.options ? (
-                    <select className={`${input} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]}
+                    <select className={`${input} ${SELECT} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]}
                       onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); setBadNew((b) => b.filter((x) => x !== o.bad)); }}>
                       {o.options.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
@@ -163,7 +170,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
                 <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
                 <div className="flex gap-2">
                   {CURRENCIES.length > 1 && (
-                    <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} w-[92px] shrink-0 px-2`} value={adding.currency} onChange={(e) => setAdding({ ...adding, currency: e.target.value })}>
+                    <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} ${SELECT} w-[96px] shrink-0 pl-2.5`} value={adding.currency} onChange={(e) => setAdding({ ...adding, currency: e.target.value })}>
                       {CURRENCIES.map((c) => <option key={c} value={c}>{c === 'USD' ? 'US$' : c}</option>)}
                     </select>
                   )}
@@ -178,7 +185,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
               </div>
               <div className="col-span-2 md:col-span-1">
                 <label className={label}>{tr(lang, 'Disponibilidad', 'Availability', 'Disponibilidade')}</label>
-                <select className={input} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
+                <select className={`${input} ${SELECT}`} value={adding.availability} onChange={(e) => setAdding({ ...adding, availability: e.target.value })}>{Object.keys(AVAILABILITY).map((k) => <option key={k} value={k}>{avLabel(k)}</option>)}</select>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">

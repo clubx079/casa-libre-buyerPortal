@@ -16,6 +16,7 @@ import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
 import { quote, scheduleRanges, usd } from '@/lib/devPricing';
+import { unitCap } from '@/lib/devpack/core';
 import { card, btnPrimary, btnGhost, input, label, eyebrow, Pill, PageHead, Modal, useDeveloper, api, ERR, fmtDate } from '@/components/developer/DevUi';
 import DevCardPayment from '@/components/developer/DevCardPayment';
 import LoadingDots from '@/components/LoadingDots';
@@ -319,7 +320,7 @@ function PlanPicker({ lang, plans, prepays, months, setMonths, selected, onSelec
                 : tr(lang, 'Cobro mensual', 'Charged monthly', 'Cobrança mensal')}</div>
               <div className="text-[12px] text-ink/55">{tr(lang, `Permanencia mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mes' : 'meses'}`, `Minimum term: ${p.minMonths} ${p.minMonths === 1 ? 'month' : 'months'}`, `Permanência mínima: ${p.minMonths} ${p.minMonths === 1 ? 'mês' : 'meses'}`)}</div>
               <ul className="mt-3 text-[13px] text-ink/70 grid gap-1">
-                <li>{projectsText(lang, p.maxProjects)} · {p.maxUnits} {tr(lang, 'unidades c/u', 'units each', 'unidades cada')}</li>
+                <li>{projectsText(lang, p.maxProjects)} · {unitCap(p) === Infinity ? tr(lang, 'unidades ilimitadas', 'unlimited units', 'unidades ilimitadas') : `${p.maxUnits} ${tr(lang, 'unidades c/u', 'units each', 'unidades cada')}`}</li>
                 <li>{p.maxWhatsapp} WhatsApp</li>
               </ul>
               <ul className="mt-3 pt-3 border-t border-ink/10 text-[13px] text-ink/70 grid content-start gap-1.5 flex-1">

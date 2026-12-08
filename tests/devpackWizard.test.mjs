@@ -25,8 +25,9 @@ test('resumeStep: a draft opens at its first unfinished step', () => {
   assert.equal(resumeStep(DRAFT, []), 2);   // created after location → photos next
   const withPhoto = { ...DRAFT, photos: [{ url: A }], photo_check: { [A]: ok } };
   assert.equal(resumeStep(withPhoto, []), 3);   // description
-  assert.equal(resumeStep({ ...withPhoto, description: 'x' }, []), 4);   // units
-  assert.equal(resumeStep({ ...withPhoto, description: 'x' }, [{ id: 'u' }]), 5);   // review
+  assert.equal(resumeStep({ ...withPhoto, description: 'x' }, []), 3);   // description done but no price yet (owner 2026-12-08)
+  assert.equal(resumeStep({ ...withPhoto, description: 'x', price_from: 650000000 }, []), 4);   // units
+  assert.equal(resumeStep({ ...withPhoto, description: 'x', price_from: 650000000 }, [{ id: 'u' }]), 5);   // review
   // sent / live → review (every step reachable)
   assert.equal(resumeStep({ ...DRAFT, status: 'approved' }, []), 5);
   assert.equal(resumeStep({ ...DRAFT, status: 'pending_review' }, []), 5);
@@ -69,7 +70,10 @@ test('stepErrors: basics, location from the picker, details', () => {
   assert.deepEqual(stepErrors('location', { ...picked, zone: 'Villa Morra' }, { bounds: country.bounds }), []);
   // a pin outside the country
   assert.deepEqual(stepErrors('location', { ...picked, zone: 'X', lat: 40, lng: -3 }, { bounds: country.bounds }), ['location']);
-  assert.deepEqual(stepErrors('details', { description: '', floors: '2.5', totalUnits: '' }), ['description', 'floors']);
+  assert.deepEqual(stepErrors('details', { description: '', floors: '2.5', totalUnits: '' }), ['description', 'priceFrom', 'floors']);
+  // project price (owner 2026-12-08): "from" required, "to" optional but not below "from"
+  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000', priceTo: '' }), []);
+  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000', priceTo: '500.000.000' }), ['priceTo']);
   assert.deepEqual(stepErrors('media', { video: 'http://evil' }), ['video']);
   assert.deepEqual(stepErrors('media', { video: 'https://youtu.be/abc' }), []);
 });
@@ -80,12 +84,18 @@ test('formFromProject / bodyFor round trip', () => {
   assert.deepEqual(bodyFor('basics', f), { name: 'Torre', stage: 'presale', delivery: '2028-06' });
   assert.deepEqual(bodyFor('location', f), { address: 'Mcal. López 1234', city: 'Asunción', zone: 'Villa Morra', lat: -25.29, lng: -57.58 });
   assert.deepEqual(bodyFor('units', f), {});
+  const priced = formFromProject({ ...DRAFT, description: 'x', price_from: 95000, price_to: 180000, currency: 'USD' });
+  assert.equal(priced.priceFrom, '95000'); assert.equal(priced.currency, 'USD');
+  const body = bodyFor('details', { ...priced, priceFrom: '95.000', priceTo: '180,000' });
+  assert.equal(body.priceFrom, '95000'); assert.equal(body.priceTo, '180000'); assert.equal(body.currency, 'USD');
+  const parsed = parseProject(body, country, { partial: true });
+  assert.deepEqual(parsed.errors, []); assert.equal(parsed.row.price_from, 95000); assert.equal(parsed.row.price_to, 180000); assert.equal(parsed.row.currency, 'USD');
   assert.equal(createBody(f, 'PYG').currency, 'PYG');
 });
 
 test('submitBlockers: photos must all have passed; units, description, location', () => {
-  assert.deepEqual(submitBlockers(DRAFT, []).sort(), ['description', 'photos', 'units'].sort());
-  const full = { ...DRAFT, description: 'x', photos: [{ url: A }, { url: B }], photo_check: { [A]: ok, [B]: checking } };
+  assert.deepEqual(submitBlockers(DRAFT, []).sort(), ['description', 'photos', 'price', 'units'].sort());
+  const full = { ...DRAFT, description: 'x', price_from: 95000, photos: [{ url: A }, { url: B }], photo_check: { [A]: ok, [B]: checking } };
   assert.deepEqual(submitBlockers(full, [{ id: 'u' }]), ['photos_checking']);
   assert.deepEqual(submitBlockers({ ...full, photo_check: { [A]: ok, [B]: { state: 'rejected', reason: 'adult' } } }, [{ id: 'u' }]), ['photos_rejected']);
   assert.deepEqual(submitBlockers({ ...full, photo_check: { [A]: ok, [B]: ok } }, [{ id: 'u' }]), []);

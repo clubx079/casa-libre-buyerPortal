@@ -42,11 +42,11 @@ test('upgrade, monthly: half the month left → pay half the price difference', 
   const p = prorateUpgrade({ sub: sub(), fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: HALF });
   assert.equal(p.ok, true);
   assert.equal(p.fraction, 0.5);
-  assert.equal(p.oldMonthly, 149); assert.equal(p.newMonthly, 399);
-  assert.equal(p.credit, 74.5);     // unused half of what was paid for December
-  assert.equal(p.charge, 199.5);    // half a month of Destacado
-  assert.equal(p.due, 125);
-  assert.equal(p.nextCharge, 399);
+  assert.equal(p.oldMonthly, 49); assert.equal(p.newMonthly, 129);
+  assert.equal(p.credit, 24.5);     // unused half of what was paid for December
+  assert.equal(p.charge, 64.5);     // half a month of Destacado
+  assert.equal(p.due, 40);
+  assert.equal(p.nextCharge, 129);
   assert.equal(p.daysLeft, 16);
 });
 
@@ -59,14 +59,14 @@ test('upgrade, 6-month term paid up front: the unused part of the paid 6 months 
   const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: SIX_HALF });
   assert.equal(p.fraction, 0.5);
   assert.equal(p.billingMonths, 6);
-  assert.equal(p.oldMonthly, 134.1);   // 149 − 10 %
-  assert.equal(p.newMonthly, 359.1);   // 399 − 10 %
-  assert.equal(p.oldPeriod, 804.6);    // 6 × 134.10 paid up front
-  assert.equal(p.newPeriod, 2154.6);   // 6 × 359.10
-  assert.equal(p.credit, 402.3);
-  assert.equal(p.charge, 1077.3);
-  assert.equal(p.due, 675);
-  assert.equal(p.nextCharge, 2154.6);  // next renewal: the next 6 months on Destacado
+  assert.equal(p.oldMonthly, 44.1);    // 49 − 10 %
+  assert.equal(p.newMonthly, 116.1);   // 129 − 10 %
+  assert.equal(p.oldPeriod, 264.6);    // 6 × 44.10 paid up front
+  assert.equal(p.newPeriod, 696.6);    // 6 × 116.10
+  assert.equal(p.credit, 132.3);
+  assert.equal(p.charge, 348.3);
+  assert.equal(p.due, 216);
+  assert.equal(p.nextCharge, 696.6);   // next renewal: the next 6 months on Destacado
   // Destacado's 3-month minimum ends before the 6-month term: the term commitment stays
   assert.equal(p.commitmentEnd, SIX_END);
 });
@@ -75,8 +75,8 @@ test('upgrade, 12-month term at the very start of the period = the whole year di
   const s = sub({ term_months: 12, current_period_end: '2027-12-01T00:00:00.000Z', commitment_end: '2027-12-01T00:00:00.000Z' });
   const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: Date.parse(START) });
   assert.equal(p.fraction, 1);
-  assert.equal(p.due, 2550);           // 12 × (339.15 − 126.65)
-  assert.equal(p.nextCharge, 4069.8);  // 12 × 339.15
+  assert.equal(p.due, 816);            // 12 × (109.65 − 41.65)
+  assert.equal(p.nextCharge, 1315.8);  // 12 × 109.65
 });
 
 test('upgrade with FUNDADOR: the paid 6 months (3 discounted + 3 term price) are compared plan for plan', () => {
@@ -84,10 +84,10 @@ test('upgrade with FUNDADOR: the paid 6 months (3 discounted + 3 term price) are
   assert.equal(monthNumber(s, SIX_HALF), 1);   // the first paid period starts at month 1
   assert.equal(foundingMonthsLeft(s, cfg.founding, SIX_HALF), 0);   // all 3 FUNDADOR months were in this payment
   const p = prorateUpgrade({ sub: s, fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: SIX_HALF });
-  assert.equal(p.oldPeriod, 625.8);    // 3 × 74.50 + 3 × 134.10
-  assert.equal(p.newPeriod, 1675.8);   // 3 × 199.50 + 3 × 359.10
-  assert.equal(p.due, 525);            // half of the difference
-  assert.equal(p.nextCharge, 2154.6);  // after the first 6 months: the term price, no coupon
+  assert.equal(p.oldPeriod, 205.8);    // 3 × 24.50 + 3 × 44.10
+  assert.equal(p.newPeriod, 541.8);    // 3 × 64.50 + 3 × 116.10
+  assert.equal(p.due, 168);            // half of the difference
+  assert.equal(p.nextCharge, 696.6);  // after the first 6 months: the term price, no coupon
   assert.equal(p.foundingMonthsLeft, 0);
   assert.equal(foundingCouponFor(P('destacado'), termByMonths(cfg, 6), s, cfg.founding, SIX_HALF), null);
   // the stored quote of the new plan keeps the start (month numbering) and the coupon
@@ -101,7 +101,7 @@ test('upgrade with FUNDADOR: the paid 6 months (3 discounted + 3 term price) are
 });
 
 test('upgrade: under US$0.50 nothing is charged; refused while ending, unpaid, or to a coming-soon plan', () => {
-  const lastMinute = Date.parse(END) - 60000;
+  const lastMinute = Date.parse(END) - 4 * 3600000;   // 4 h left: 0.69 - 0.26 = US$0.43 < 0.50
   const p = prorateUpgrade({ sub: sub(), fromPlan: P('proyecto'), toPlan: P('destacado'), cfg, now: lastMinute });
   assert.ok(p.due < MIN_CHARGE_USD);
   assert.equal(p.due, 0); assert.equal(p.waived, true);
@@ -272,7 +272,7 @@ test('invoice detail for the admin Earnings page and the Payments page', () => {
 test('planQuote: the plan on the subscription\'s own term + coupon (spot already held)', () => {
   const s = sub({ term_months: 6, coupon_code: 'FUNDADOR' });
   const q = planQuote(P('destacado'), termByMonths(cfg, 6), s, { ...cfg.founding, used: 99 });   // sold out now: still applies
-  assert.deepEqual(q.schedule.map((x) => x.amount), [199.5, 199.5, 199.5, 359.1, 359.1, 359.1]);
+  assert.deepEqual(q.schedule.map((x) => x.amount), [64.5, 64.5, 64.5, 116.1, 116.1, 116.1]);
   const noCoupon = planQuote(P('destacado'), termByMonths(cfg, 1), sub(), cfg.founding);
-  assert.equal(noCoupon.today, 399);
+  assert.equal(noCoupon.today, 129);
 });

@@ -13,7 +13,7 @@ const L = {
     tagline: `Comprá, alquilá y publicá propiedades en ${COUNTRY.name} — gratis.`,
     platform: 'Plataforma', company: 'Empresa', cities: 'Ciudades', compare: 'Comparar',
     buy: 'Comprar propiedades', rent: 'Alquilar propiedades', all: 'Ver todas las propiedades', presale: 'Pre-venta / Proyectos nuevos', publish: 'Publicar gratis', getApp: 'Descargá la app',
-    story: 'Nuestra historia', newsletter: 'Newsletter', guides: 'Guías', how: 'Cómo funciona', sell: 'Publicá tu propiedad', business: 'Para inversores', pmgmt: 'Administración de propiedades', contact: 'Contacto', faq: 'Preguntas frecuentes',
+    story: 'Nuestra historia', newsletter: 'Newsletter', guides: 'Guías', how: 'Cómo funciona', sell: 'Publicá tu propiedad', business: 'Para inversores', developers: 'Para desarrolladoras', pmgmt: 'Administración de propiedades', contact: 'Contacto', faq: 'Preguntas frecuentes',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Términos', privacy: 'Privacidad',
     fxNote: 'Conversión referencial al tipo de cambio del día · fuente open.er-api.com',
@@ -22,7 +22,7 @@ const L = {
     tagline: `Buy, rent and list properties in ${COUNTRY.name} — free.`,
     platform: 'Platform', company: 'Company', cities: 'Cities', compare: 'Compare',
     buy: 'Buy properties', rent: 'Rent properties', all: 'Browse all listings', presale: 'Pre-construction / New developments', publish: 'List for free', getApp: 'Get the app',
-    story: 'Our story', newsletter: 'Newsletter', guides: 'Guides', how: 'How it works', sell: 'List your property', business: 'For Investors', pmgmt: 'Property management', contact: 'Contact', faq: 'FAQ',
+    story: 'Our story', newsletter: 'Newsletter', guides: 'Guides', how: 'How it works', sell: 'List your property', business: 'For Investors', developers: 'For developers', pmgmt: 'Property management', contact: 'Contact', faq: 'FAQ',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Terms', privacy: 'Privacy',
     fxNote: 'Reference exchange rate of the day · source open.er-api.com',
@@ -31,7 +31,7 @@ const L = {
     tagline: `Compre, alugue e anuncie imóveis ${COUNTRY_PT.in} — grátis.`,
     platform: 'Plataforma', company: 'Empresa', cities: 'Cidades', compare: 'Comparar',
     buy: 'Comprar imóveis', rent: 'Alugar imóveis', all: 'Ver todos os anúncios', presale: 'Pré-venda / Lançamentos', publish: 'Anuncie grátis', getApp: 'Baixe o app',
-    story: 'Nossa história', newsletter: 'Newsletter', guides: 'Guias', how: 'Como funciona', sell: 'Anuncie seu imóvel', business: 'Para investidores', pmgmt: 'Gestão de imóveis', contact: 'Contato', faq: 'Perguntas frequentes',
+    story: 'Nossa história', newsletter: 'Newsletter', guides: 'Guias', how: 'Como funciona', sell: 'Anuncie seu imóvel', business: 'Para investidores', developers: 'Para incorporadoras', pmgmt: 'Gestão de imóveis', contact: 'Contato', faq: 'Perguntas frequentes',
     cityPrefix: '', vs: (n) => `Casa Libre vs ${n}`,
     terms: 'Termos', privacy: 'Privacidade',
     fxNote: 'Taxa de câmbio de referência do dia · fonte open.er-api.com',
@@ -44,7 +44,7 @@ export default function Footer() {
   const presaleOn = useDevpackVisible();   // country switch (lib/devpack): off / hidden / on
   const sections = [
     { title: t.platform, links: [[t.buy, '/comprar'], [t.rent, '/alquilar'], [t.all, '/propiedades'], ...(presaleOn ? [[t.presale, '/propiedades?type=proyectos']] : []), [t.publish, '/publicar'], [t.getApp, '/descargar']] },
-    { title: t.company, links: [[t.story, '/nuestra-historia'], [t.how, '/como-funciona'], [t.guides, '/guias'], [t.newsletter, '/newsletter'], [t.sell, '/vender'], [t.business, '/empresas'], [t.pmgmt, '/administracion-de-propiedades'], [t.contact, '/contacto'], [t.faq, '/preguntas-frecuentes']] },
+    { title: t.company, links: [[t.story, '/nuestra-historia'], [t.how, '/como-funciona'], [t.guides, '/guias'], [t.newsletter, '/newsletter'], [t.sell, '/vender'], [t.business, '/empresas'], [t.developers, '/para-desarrolladores'], [t.pmgmt, '/administracion-de-propiedades'], [t.contact, '/contacto'], [t.faq, '/preguntas-frecuentes']] },
     { title: t.cities, links: CITIES.slice(0, 8).map((c) => [c.name, `/propiedades-en/${c.slug}`]) },
     { title: t.compare, links: COMPETITORS.map((c) => [t.vs(c.name), `/comparar/${c.slug}`]) },
   ];
