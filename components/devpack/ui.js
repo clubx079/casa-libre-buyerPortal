@@ -6,7 +6,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import { STAGES, developerOf, availableUnits, projectPath as projectUrl, moneyShort, deliveryLabel, waHref } from '@/lib/devpack/view';
+import { STAGES, developerOf, availableUnits, projectPath as projectUrl, moneyShort, priceRangeShort, deliveryLabel, waHref } from '@/lib/devpack/view';
 
 // ── developer logo: the uploaded logo, else a coloured initials circle
 export function DevLogo({ developer, size = 44, className = '' }) {
@@ -110,7 +110,7 @@ export function ProjectCard({ project: p, big = false, showSponsored = false }) 
             <div className="text-[12.5px] text-ink/55 truncate">{d?.brand} · {p.zone}, {p.city}</div>
           </div>
         </div>
-        <div className={`${big ? 'mt-3 text-[17px]' : 'mt-2 text-[15px]'} font-bold`}>{moneyShort(p.priceFrom, p.currency)} – {moneyShort(p.priceTo, p.currency)}</div>
+        <div className={`${big ? 'mt-3 text-[17px]' : 'mt-2 text-[15px]'} font-bold`}>{priceRangeShort(p, lang)}</div>
         <div className="mt-1 text-[12.5px] text-ink/60">
           {tr(lang, 'Entrega', 'Delivery', 'Entrega')} {delivery(p.delivery)} · {avail} {tr(lang, avail === 1 ? 'unidad disponible' : 'unidades disponibles', avail === 1 ? 'unit available' : 'units available', avail === 1 ? 'unidade disponível' : 'unidades disponíveis')}
         </div>

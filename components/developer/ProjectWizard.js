@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { tr } from '@/lib/i18n';
 import { COUNTRY } from '@/lib/country';
-import { STAGES, moneyShort, deliveryLabel } from '@/lib/devpack/view';
+import { STAGES, priceRangeShort, deliveryLabel } from '@/lib/devpack/view';
 import { checkProjectLimit } from '@/lib/devpack/core';
 import { STEPS, CREATE_AFTER, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, projectGate } from '@/lib/devpack/projectWizard';
 import { useRouter } from 'next/navigation';
@@ -310,10 +310,10 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
               <div><label className={label}>{tr(lang, 'Unidades en total (opcional)', 'Total units (optional)', 'Unidades no total (opcional)')}</label><input className={`${input} ${bad('totalUnits') ? 'border-[#8a2c22]' : ''}`} inputMode="numeric" value={f.totalUnits} onChange={(e) => setF({ ...f, totalUnits: e.target.value })} placeholder="96" /></div>
             </div>
             {(bad('floors') || bad('totalUnits')) && <p className="text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'Pisos y unidades: números enteros (o dejalos vacíos).', 'Floors and units: whole numbers (or leave them empty).', 'Andares e unidades: números inteiros (ou deixe vazio).')}</p>}
-            {/* price range (owner 2026-12-08) */}
+            {/* starting price only (owner 2026-12-08: no "to" price; the top price comes from the units) */}
             <div>
               <label className={label}>{tr(lang, 'Precio', 'Price', 'Preço')}</label>
-              <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr_1fr] gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-3">
                 {PRICE_CURS.length > 1 ? (
                   <select aria-label={tr(lang, 'Moneda', 'Currency', 'Moeda')} className={`${input} cl-select appearance-none pr-8`} value={f.currency || LOCAL_CUR} onChange={(e) => setF({ ...f, currency: e.target.value })}>
                     {PRICE_CURS.map((c) => <option key={c} value={c}>{c === 'USD' ? 'US$' : c}</option>)}
@@ -324,15 +324,9 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
                     placeholder={tr(lang, 'Desde (obligatorio)', 'From (required)', 'A partir de (obrigatório)')} aria-label={tr(lang, 'Precio desde', 'Price from', 'Preço a partir de')} />
                   {otherCurrency(Number(f.priceFrom), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd) && <p className="mt-1 text-[12px] text-ink/55">≈ {otherCurrency(Number(f.priceFrom), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd)}</p>}
                 </div>
-                <div>
-                  <input className={`${input} ${bad('priceTo') ? 'border-[#8a2c22]' : ''}`} inputMode="numeric" value={fmtDigits(f.priceTo)} onChange={(e) => setF({ ...f, priceTo: e.target.value.replace(/\D/g, '') })}
-                    placeholder={tr(lang, 'Hasta (opcional)', 'To (optional)', 'Até (opcional)')} aria-label={tr(lang, 'Precio hasta', 'Price to', 'Preço até')} />
-                  {otherCurrency(Number(f.priceTo), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd) && <p className="mt-1 text-[12px] text-ink/55">≈ {otherCurrency(Number(f.priceTo), f.currency || LOCAL_CUR, LOCAL_CUR, perUsd)}</p>}
-                </div>
               </div>
               {bad('priceFrom') && <p className="mt-1 text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'Escribí el precio desde (el de la unidad más barata).', 'Enter the starting price (the cheapest unit).', 'Informe o preço a partir de (a unidade mais barata).')}</p>}
-              {bad('priceTo') && <p className="mt-1 text-[12px] font-medium text-[#8a2c22]">{tr(lang, 'El precio hasta tiene que ser mayor que el precio desde.', 'The "to" price must be higher than the "from" price.', 'O preço até deve ser maior que o preço a partir de.')}</p>}
-              <p className="mt-1.5 text-[12px] text-ink/50">{tr(lang, 'Cuando cargues unidades con precio, este rango se actualiza solo con sus precios.', 'Once you add priced units, this range updates from their prices automatically.', 'Quando você cadastrar unidades com preço, esta faixa se atualiza sozinha.')}</p>
+              <p className="mt-1.5 text-[12px] text-ink/50">{tr(lang, 'Cuando cargues unidades con precio, el precio se actualiza solo con la unidad más barata.', 'Once you add priced units, this price updates from the cheapest unit automatically.', 'Quando você cadastrar unidades com preço, o preço se atualiza sozinho com a unidade mais barata.')}</p>
             </div>
           </div>
         )}
@@ -354,7 +348,7 @@ export default function ProjectWizard({ lang, project: initial = null, units: in
                 ['location', [project.address, project.zone, project.city].filter(Boolean).join(' · ') || '—'],
                 ['media', tr(lang, `${summary.total} fotos y renders · ${summary.ok} aceptadas${summary.checking ? ` · ${summary.checking} en revisión` : ''}${summary.rejected ? ` · ${summary.rejected} no aceptadas` : ''}${project.brochure_url ? ' · brochure' : ''}${project.video_url ? ' · video' : ''}`, `${summary.total} photos and renders · ${summary.ok} accepted${summary.checking ? ` · ${summary.checking} being checked` : ''}${summary.rejected ? ` · ${summary.rejected} not accepted` : ''}${project.brochure_url ? ' · brochure' : ''}${project.video_url ? ' · video' : ''}`, `${summary.total} fotos e renders · ${summary.ok} aceitas${summary.checking ? ` · ${summary.checking} em verificação` : ''}${summary.rejected ? ` · ${summary.rejected} não aceitas` : ''}${project.brochure_url ? ' · folheto' : ''}${project.video_url ? ' · vídeo' : ''}`)],
                 ['details', project.description ? `${String(project.description).slice(0, 140)}${project.description.length > 140 ? '…' : ''}` : '—'],
-                ['units', `${units.length} ${tr(lang, 'unidades', 'units', 'unidades')}${project.price_from ? ` · ${moneyShort(Number(project.price_from), project.currency)} – ${moneyShort(Number(project.price_to), project.currency)}` : ''}`],
+                ['units', `${units.length} ${tr(lang, 'unidades', 'units', 'unidades')}${project.price_from ? ` · ${priceRangeShort({ priceFrom: Number(project.price_from), priceTo: project.price_to != null ? Number(project.price_to) : null, currency: project.currency }, lang)}` : ''}`],
               ].map(([s, text]) => (
                 <div key={s} className="px-5 py-3.5 flex items-start justify-between gap-3">
                   <div className="min-w-0">

@@ -1,6 +1,6 @@
 // One of my projects: GET (with units) · PATCH edit · DELETE (drafts only; its unit listings go with it).
 import { devContext, json, fail, readJson } from '@/lib/devpack/http';
-import { getUnitsOf, propagateProject, uniqueProjectSlug, myProject } from '@/lib/devpack/account';
+import { getUnitsOf, propagateProject, refreshProjectPrices, uniqueProjectSlug, myProject } from '@/lib/devpack/account';
 import { parseProject, saveProjectRow } from '@/lib/devpack/projectInput';
 import { update, remove } from '@/lib/db';
 import { COUNTRY } from '@/lib/country';
@@ -28,6 +28,8 @@ export async function PATCH(req, { params }) {
   if ((row.name && row.name !== p.name) || (row.city_slug && row.city_slug !== p.city_slug)) row.slug = await uniqueProjectSlug(row.city_slug || p.city_slug, row.name || p.name, p.id);
   const [next] = await saveProjectRow((r) => update('projects', `id=eq.${p.id}`, r), { ...row, updated_at: new Date().toISOString() });
   await propagateProject(next, ctx.developer);
+  // the wizard sends only a starting price ("to" cleared); priced units set the real range
+  if ('price_from' in row) await refreshProjectPrices(p.id);
   if (p.status === 'approved') revalidateDevpack();
   return json({ ok: true, project: next });
 }

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/useLang';
 import { tr } from '@/lib/i18n';
-import { developerOf, availableUnits, projectPath as projectUrl, moneyShort, citiesOf } from '@/lib/devpack/view';
+import { developerOf, availableUnits, projectPath as projectUrl, moneyShort, priceRangeShort, citiesOf } from '@/lib/devpack/view';
 import { Filters, projectMatches, EMPTY_FILTERS, ProjectCard, SponsoredTag, DevLogo, StageChip, WaLink, WaIcon, useDelivery, priceSteps } from './ui';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -152,7 +152,7 @@ function PinCard({ p, lang, delivery, onClose }) {
           <div className="flex flex-wrap gap-1 mb-1">{p.sponsored && <SponsoredTag />}<StageChip stage={p.stage} /></div>
           <div className="text-[16px] font-bold tracking-head truncate">{p.name}</div>
           <div className="flex items-center gap-1.5 text-[12.5px] text-ink/60 truncate"><DevLogo developer={d} size={18} />{d?.brand}</div>
-          <div className="text-[13.5px] font-bold mt-1">{moneyShort(p.priceFrom, p.currency)} – {moneyShort(p.priceTo, p.currency)}</div>
+          <div className="text-[13.5px] font-bold mt-1">{priceRangeShort(p, lang)}</div>
         </div>
       </div>
       <div className="px-3 text-[12.5px] text-ink/60">

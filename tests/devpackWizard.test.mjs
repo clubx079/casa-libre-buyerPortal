@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STEPS, formFromProject, bodyFor, createBody, stepErrors, stepDone, resumeStep, stepReachable, canGo, submitBlockers, planGate, isResubmission } from '../lib/devpack/projectWizard.js';
 import { parseProject } from '../lib/devpack/projectInput.js';
-import { projectView } from '../lib/devpack/view.js';
+import { projectView, priceRangeShort } from '../lib/devpack/view.js';
 import {
   PHOTO_STATE, projectMedia, photoState, publicMediaOf, publicCover, withPending, withoutPhoto, entryFromVerdict,
   pendingUrls, photoSummary, unnotifiedRejections, markNotified, mergeScan, reasonText,
@@ -71,9 +71,9 @@ test('stepErrors: basics, location from the picker, details', () => {
   // a pin outside the country
   assert.deepEqual(stepErrors('location', { ...picked, zone: 'X', lat: 40, lng: -3 }, { bounds: country.bounds }), ['location']);
   assert.deepEqual(stepErrors('details', { description: '', floors: '2.5', totalUnits: '' }), ['description', 'priceFrom', 'floors']);
-  // project price (owner 2026-12-08): "from" required, "to" optional but not below "from"
-  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000', priceTo: '' }), []);
-  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000', priceTo: '500.000.000' }), ['priceTo']);
+  // project price (owner 2026-12-08): only a starting price, required; no "to" field any more
+  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000' }), []);
+  assert.deepEqual(stepErrors('details', { description: 'x', priceFrom: '650.000.000', priceTo: '500.000.000' }), []);
   assert.deepEqual(stepErrors('media', { video: 'http://evil' }), ['video']);
   assert.deepEqual(stepErrors('media', { video: 'https://youtu.be/abc' }), []);
 });
@@ -85,11 +85,12 @@ test('formFromProject / bodyFor round trip', () => {
   assert.deepEqual(bodyFor('location', f), { address: 'Mcal. López 1234', city: 'Asunción', zone: 'Villa Morra', lat: -25.29, lng: -57.58 });
   assert.deepEqual(bodyFor('units', f), {});
   const priced = formFromProject({ ...DRAFT, description: 'x', price_from: 95000, price_to: 180000, currency: 'USD' });
-  assert.equal(priced.priceFrom, '95000'); assert.equal(priced.currency, 'USD');
-  const body = bodyFor('details', { ...priced, priceFrom: '95.000', priceTo: '180,000' });
-  assert.equal(body.priceFrom, '95000'); assert.equal(body.priceTo, '180000'); assert.equal(body.currency, 'USD');
+  assert.equal(priced.priceFrom, '95000'); assert.equal(priced.currency, 'USD'); assert.equal(priced.priceTo, undefined);
+  // the old typed "to" is cleared, so a stale one can never block saving a new starting price
+  const body = bodyFor('details', { ...priced, priceFrom: '250.000' });
+  assert.equal(body.priceFrom, '250000'); assert.equal(body.priceTo, ''); assert.equal(body.currency, 'USD');
   const parsed = parseProject(body, country, { partial: true });
-  assert.deepEqual(parsed.errors, []); assert.equal(parsed.row.price_from, 95000); assert.equal(parsed.row.price_to, 180000); assert.equal(parsed.row.currency, 'USD');
+  assert.deepEqual(parsed.errors, []); assert.equal(parsed.row.price_from, 250000); assert.equal(parsed.row.price_to, null); assert.equal(parsed.row.currency, 'USD');
   assert.equal(createBody(f, 'PYG').currency, 'PYG');
 });
 
@@ -193,4 +194,11 @@ test('photoCheck: the reason in the developer\'s language', () => {
   assert.match(reasonText('en', 'unrelated'), /related to the project/);
   assert.match(reasonText('pt', 'format'), /JPG/);
   assert.ok(reasonText('en', 'something-new').length > 10);
+});
+
+test('priceRangeShort: "From X" without a higher top price, "X – Y" with one', () => {
+  assert.equal(priceRangeShort({ priceFrom: 95000, priceTo: null, currency: 'USD' }, 'en'), 'From US$ 95 mil');
+  assert.equal(priceRangeShort({ priceFrom: 95000, priceTo: 95000, currency: 'USD' }, 'es'), 'Desde US$ 95 mil');
+  assert.equal(priceRangeShort({ priceFrom: 95000, priceTo: 180000, currency: 'USD' }, 'en'), 'US$ 95 mil – US$ 180 mil');
+  assert.equal(priceRangeShort({ priceFrom: null }, 'en'), '—');
 });
