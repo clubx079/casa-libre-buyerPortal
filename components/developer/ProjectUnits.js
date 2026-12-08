@@ -20,7 +20,8 @@ export const UNIT_TYPES = ['Departamento', 'Monoambiente', 'Dúplex', 'Penthouse
 // picked; the other currency is shown under the field (owner 2026-12-07)
 const LOCAL = COUNTRY.currencyCode || 'PYG';
 const CURRENCIES = LOCAL === 'USD' ? ['USD'] : [LOCAL, 'USD'];
-const EMPTY = { label: '', type: 'Departamento', beds: '1', baths: '1', m2: '', price: '', currency: LOCAL, availability: 'available' };
+// studio = its own tick box (owner 2026-12-08), not "0 bedrooms" typed into the bedrooms box
+const EMPTY = { label: '', type: 'Departamento', studio: false, beds: '1', baths: '1', m2: '', price: '', currency: LOCAL, availability: 'available' };
 const digitsOnly = (s) => Number(String(s || '').replace(/\D/g, '')) || 0;
 // the typed price in the other currency, or ''
 export function otherCurrency(price, currency, local, perUsd) {
@@ -73,11 +74,11 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
     await load(); return r.created.length;
   };
   const saveNew = async () => {
-    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: digitsOnly(adding.price), currency: adding.currency || LOCAL, availability: adding.availability };
+    const u = { label: adding.label.trim(), type: adding.type.trim(), beds: adding.studio ? 0 : Number(adding.beds), baths: Number(adding.baths), m2: Number(String(adding.m2).replace(',', '.')), price: digitsOnly(adding.price), currency: adding.currency || LOCAL, availability: adding.availability };
     if (room <= 0) { setErr(ERR(lang, 'unit_limit', { limit: maxUnits, left: 0 })); return; }
     const bad = [];
     if (!u.type) bad.push('tipo');
-    if (String(adding.beds).trim() === '' || !Number.isInteger(u.beds) || u.beds < 0 || u.beds > 20) bad.push('dormitorios');
+    if (!adding.studio && (String(adding.beds).trim() === '' || !Number.isInteger(u.beds) || u.beds < 1 || u.beds > 20)) bad.push('dormitorios');
     if (!Number.isInteger(u.baths) || u.baths < 1 || u.baths > 20) bad.push('baños');
     if (!(u.m2 > 0 && u.m2 < 100000)) bad.push('m2');
     if (!(u.price > 0)) bad.push('precio');
@@ -151,15 +152,26 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
               {[
                 ['label', tr(lang, 'Unidad (opcional)', 'Unit (optional)', 'Unidade (opcional)'), { placeholder: 'A-101' }],
                 ['type', tr(lang, 'Tipo', 'Type', 'Tipo'), { options: UNIT_TYPES, bad: 'tipo' }],
-                ['beds', tr(lang, 'Dormitorios (0 = mono)', 'Bedrooms (0 = studio)', 'Quartos (0 = studio)'), { inputMode: 'numeric', bad: 'dormitorios' }],
+                ['beds', tr(lang, 'Dormitorios', 'Bedrooms', 'Quartos'), { inputMode: 'numeric', bad: 'dormitorios' }],
                 ['baths', tr(lang, 'Baños', 'Bathrooms', 'Banheiros'), { inputMode: 'numeric', bad: 'baños' }],
                 ['m2', tr(lang, 'Superficie (m²)', 'Size (m²)', 'Área (m²)'), { inputMode: 'decimal', placeholder: tr(lang, 'Ej.: 65', 'e.g. 65', 'ex.: 65'), bad: 'm2' }],
               ].map(([k, l, o]) => (
                 <div key={k}>
                   <label className={label}>{l}</label>
-                  {o.options ? (
+                  {k === 'beds' ? (
+                    <>
+                      <input className={`${input} disabled:bg-bone disabled:text-ink/45 ${badNew.includes('dormitorios') ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} inputMode="numeric" disabled={adding.studio}
+                        value={adding.studio ? '' : adding.beds} placeholder={adding.studio ? tr(lang, 'Monoambiente', 'Studio', 'Studio') : '1'}
+                        onChange={(e) => { setAdding({ ...adding, beds: e.target.value.replace(/\D/g, '') }); setBadNew((b) => b.filter((x) => x !== 'dormitorios')); }} />
+                      <label className="mt-1.5 flex items-center gap-2 text-[13px] cursor-pointer select-none">
+                        <input type="checkbox" className="h-4 w-4 accent-ink" checked={adding.studio}
+                          onChange={(e) => { setAdding({ ...adding, studio: e.target.checked, beds: e.target.checked ? adding.beds : (adding.beds || '1') }); setBadNew((b) => b.filter((x) => x !== 'dormitorios')); }} />
+                        {tr(lang, 'Monoambiente (sin dormitorio aparte)', 'Studio (no separate bedroom)', 'Studio (sem quarto separado)')}
+                      </label>
+                    </>
+                  ) : o.options ? (
                     <select className={`${input} ${SELECT} ${o.bad && badNew.includes(o.bad) ? 'border-[#8a2c22] bg-[#f5dfdc]/40' : ''}`} value={adding[k]}
-                      onChange={(e) => { setAdding({ ...adding, [k]: e.target.value }); setBadNew((b) => b.filter((x) => x !== o.bad)); }}>
+                      onChange={(e) => { const v = e.target.value; setAdding({ ...adding, [k]: v, ...(k === 'type' && v === 'Monoambiente' ? { studio: true } : {}) }); setBadNew((b) => b.filter((x) => x !== o.bad)); }}>
                       {o.options.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   ) : (
@@ -206,7 +218,7 @@ export default function ProjectUnits({ lang, project, plan, onChange }) {
       {/* CSV import */}
       <div className={`${card} p-5`}>
         <div className={`${eyebrow} mb-2`}>{tr(lang, 'Importar desde CSV', 'Import from CSV', 'Importar de CSV')}</div>
-        <p className="text-[13px] text-ink/60">{tr(lang, 'Columnas:', 'Columns:', 'Colunas:')} <span className="font-mono">{CSV_COLUMNS.join(', ')}</span>. {tr(lang, 'Disponibilidad: disponible, reservada o vendida.', 'Availability: disponible, reservada or vendida.', 'Disponibilidade: disponible, reservada ou vendida.')}</p>
+        <p className="text-[13px] text-ink/60">{tr(lang, 'Columnas:', 'Columns:', 'Colunas:')} <span className="font-mono">{CSV_COLUMNS.join(', ')}</span>. {tr(lang, 'Monoambiente: dormitorios 0. Disponibilidad: disponible, reservada o vendida.', 'Studio: dormitorios 0. Availability: disponible, reservada or vendida.', 'Studio: dormitorios 0. Disponibilidade: disponible, reservada ou vendida.')}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <label className={`${btnGhost} cursor-pointer`}>{tr(lang, 'Elegir archivo CSV', 'Choose CSV file', 'Escolher arquivo CSV')}<input type="file" accept=".csv,text/csv" className="hidden" onChange={readCsv} /></label>
           <a href={csvTemplateHref()} download="plantilla-unidades.csv" className="text-[13px] font-semibold underline underline-offset-4">{tr(lang, 'Descargar plantilla CSV', 'Download CSV template', 'Baixar modelo CSV')}</a>

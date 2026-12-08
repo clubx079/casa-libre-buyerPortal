@@ -45,7 +45,7 @@ const FIELD_WORDS = {
   totalUnits: ['el total de unidades (número entero)', 'the total number of units (a whole number)', 'o total de unidades (número inteiro)'],
   video: ['el link del video (YouTube o Vimeo)', 'the video link (YouTube or Vimeo)', 'o link do vídeo (YouTube ou Vimeo)'],
   tipo: ['el tipo de unidad', 'the unit type', 'o tipo de unidade'],
-  dormitorios: ['los dormitorios (0 a 20)', 'the bedrooms (0 to 20)', 'os quartos (0 a 20)'],
+  dormitorios: ['los dormitorios (de 1 a 20, o «Monoambiente»)', 'the bedrooms (1 to 20, or "Studio")', 'os quartos (de 1 a 20, ou «Studio»)'],
   'baños': ['los baños (1 a 20)', 'the bathrooms (1 to 20)', 'os banheiros (1 a 20)'],
   m2: ['la superficie en m² (mayor que 0)', 'the size in m² (more than 0)', 'a área em m² (maior que 0)'],
   precio: ['el precio (mayor que 0)', 'the price (more than 0)', 'o preço (maior que 0)'],
