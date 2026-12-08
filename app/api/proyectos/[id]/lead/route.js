@@ -1,19 +1,17 @@
 // Project-page lead form: POST /api/proyectos/<projectId>/lead  { name, phone, kind, unitId?, message?, source?, ref?, page? }
 // ref = the lead id made by the page (the WhatsApp tap that follows carries it, so the admin links the two);
 // page = the project page URL (its utm_*). Who / where / device / first visit (migration 037) are saved with it.
-// No account needed. Saves the lead (dev_leads, migration 030), emails the team + info@casa-libre.com
-// and counts it in PostHog (project_lead_submitted). For kind 'whatsapp' the page opens WhatsApp
+// No account needed. Saves the lead (dev_leads, migration 030) — the admin shows it under New development
+// leads; NO email to anyone (owner 2026-12-08) — and counts it in PostHog (project_lead_submitted). For kind 'whatsapp' the page opens WhatsApp
 // itself right after (through /api/proyectos/<id>/wa, which counts the tap as before).
 // Leads stay with Casa-Libre: nothing is sent to the developer from here.
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { insert } from '@/lib/db';
-import { getLiveProjectById, projectPath } from '@/lib/devpack/data';
-import { parseLead, leadEmails, leadLines } from '@/lib/devpack/lead';
-import { emailTo, teamEmail } from '@/lib/devpack/account';
+import { getLiveProjectById } from '@/lib/devpack/data';
+import { parseLead } from '@/lib/devpack/lead';
 import { getSession } from '@/lib/auth';
 import { getClientIP } from '@/lib/ip';
-import { SITE } from '@/lib/site';
 import { COUNTRY } from '@/lib/country';
 import { visitorInfo, isUuid } from '@/lib/devpack/track';
 
@@ -53,7 +51,7 @@ export async function POST(req, { params }) {
   let session = null; try { session = getSession(); } catch { /* signed out */ }
   const platform = lead.source === 'app' ? 'app' : 'web';
 
-  // 1) keep it (the table comes with migration 030; without it the email still goes out).
+  // 1) keep it (the table comes with migration 030).
   //    Who / where / device / first visit need migration 037 — without it the row is saved without them.
   const row = {
     ...(isUuid(b.ref) ? { id: b.ref } : {}),
@@ -68,11 +66,7 @@ export async function POST(req, { params }) {
   const saved = await insert('dev_leads', [{ ...row, ...track }], { returning: 'minimal' }).then(() => true)
     .catch(() => insert('dev_leads', [row], { returning: 'minimal' }).then(() => true).catch(() => false));
 
-  // 2) tell the team (+ info@casa-libre.com)
-  const url = `${SITE}${projectPath(p)}`;
-  const subject = `${lead.kind === 'callback' ? 'Pedido de contacto' : 'Consulta por WhatsApp'}: ${p.name} — ${lead.name}`;
-  const lines = leadLines({ lead, project: p, unit, developer: p.developer, url });
-  const sent = await Promise.all(leadEmails(teamEmail()).map((to) => emailTo(to, subject, 'Nuevo interesado en un proyecto', lines, { label: 'Ver el proyecto', url }).catch(() => null)));
+  // 2) no email to anyone: the lead is only kept for the admin (owner 2026-12-08)
 
   // 3) count it
   if (PH_KEY) {
@@ -83,5 +77,5 @@ export async function POST(req, { params }) {
       signal: AbortSignal.timeout(2500),
     }).catch(() => {});
   }
-  return out({ ok: true, saved, emailed: sent.some((r) => r?.ok) });
+  return out({ ok: true, saved });
 }

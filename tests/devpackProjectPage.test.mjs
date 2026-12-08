@@ -70,3 +70,10 @@ test('parseProject: floors / total units are optional whole numbers', () => {
   assert.deepEqual(parseProject({ floors: '', totalUnits: '' }, null, { partial: true }).row, { floors: null, total_units: null });
   assert.deepEqual(parseProject({ floors: '2.5', totalUnits: '0' }, null, { partial: true }).errors, ['floors', 'totalUnits']);
 });
+
+test('project-page lead form: saved for the admin only, no email to anyone (owner 2026-12-08)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const route = readFileSync(new URL('../app/api/proyectos/[id]/lead/route.js', import.meta.url), 'utf8');
+  assert.match(route, /insert\('dev_leads'/);
+  assert.doesNotMatch(route, /emailTo\(|leadEmails\(|sendRenderedEmail/);
+});
