@@ -18,6 +18,7 @@ import { COUNTRY } from '@/lib/country';
 import { inCountry } from '@/utils/gmap';
 import AuthButton from '@/components/AuthButton';
 import ShareButton from '@/components/ShareButton';
+import ProjectSaveButton from './ProjectSaveButton';
 import { STAGES, AVAILABILITY, unitsOf, groupUnits, availableUnits, money, deliveryLabel, goHref } from '@/lib/devpack/view';
 import { DevLogo, bedsLabel } from './ui';
 import SponsoredAd from '@/components/SponsoredAd';
@@ -144,6 +145,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
       {main && (
         <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <ShareButton url={url} title={p.name} listingId={p.id} variant="pill" className="h-9 px-3.5 bg-paper/90 backdrop-blur" />
+          <ProjectSaveButton id={p.id} from="project_page" />
         </div>
       )}
       {main && photos.length > 0 && <span className="absolute bottom-2.5 right-2.5 text-[10px] bg-card border border-ink text-ink px-2.5 py-1 rounded-pill">1 / {photos.length}</span>}
