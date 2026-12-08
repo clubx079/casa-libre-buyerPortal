@@ -4,16 +4,14 @@
 //    are saved with is_bot = true and are NOT forwarded anywhere;
 // 2) saved in dev_sales_leads (migration 042; without the table the emails still go out);
 // 3) forwarded to the team: env DEVELOPER_CONTACT_EMAILS (comma separated) — nothing else;
-// 4) follow-up to the developer with the pricing (admin plans) and an offer of a call.
+// No email goes to the developer (owner 2026-12-08: never send them the pricing) — the team contacts them.
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { insert, update } from '@/lib/db';
 import { getClientIP } from '@/lib/ip';
 import { COUNTRY } from '@/lib/country';
-import { displayPhone } from '@/lib/support';
-import { getConfig } from '@/lib/devpack/data';
 import { emailTo } from '@/lib/devpack/account';
-import { parseSalesLead, botReasons, tooMany, teamRecipients, teamLines, followUpEmail, formToken, TIER_NAMES } from '@/lib/devpack/salesLead';
+import { parseSalesLead, botReasons, tooMany, teamRecipients, teamLines, formToken, TIER_NAMES } from '@/lib/devpack/salesLead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,14 +54,6 @@ export async function POST(req) {
   const sentTeam = await Promise.all(to.map((addr) => emailTo(addr, `Developer sales lead: ${lead.company} - ${lead.name}${tierTxt}`, 'New developer asking for pricing', teamLines(lead, { country: COUNTRY.name }))
     .then((r) => !!r?.ok).catch(() => false)));
 
-  // follow-up to the developer: pricing + an offer of a call
-  let followed = false;
-  if (String(process.env.DEV_SALES_FOLLOWUP || 'on').toLowerCase() !== 'off') {
-    const cfg = await getConfig().catch(() => null);
-    const mail = followUpEmail(lead, cfg?.plans || [], { country: COUNTRY.name, whatsapp: COUNTRY.businessWhatsApp ? displayPhone() : '' });
-    followed = await emailTo(lead.email, mail.subject, mail.title, mail.lines).then((r) => !!r?.ok).catch(() => false);
-  }
-
-  if (saved) await update('dev_sales_leads', `id=eq.${row.id}`, { emailed_team: sentTeam.some(Boolean), followed_up: followed }, { returning: 'minimal' }).catch(() => {});
+  if (saved) await update('dev_sales_leads', `id=eq.${row.id}`, { emailed_team: sentTeam.some(Boolean), followed_up: false }, { returning: 'minimal' }).catch(() => {});
   return out({ ok: true });
 }

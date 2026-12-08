@@ -104,3 +104,12 @@ test('plan names follow the page language (cards, dropdown, follow-up email)', a
   assert.equal(tierName('destacado', 'Destacado Plus', 'es'), 'Destacado Plus');   // the admin's name stays in Spanish
   assert.equal(tierName('other', 'Other', 'en'), 'Other');
 });
+
+test('the developer never gets an email with the pricing (owner 2026-12-08): only the team is emailed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const route = readFileSync(new URL('../app/api/para-desarrolladores/route.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(route, /followUpEmail\(|emailTo\(lead\.email/);
+  assert.match(route, /teamRecipients\(\)/);
+  const page = readFileSync(new URL('../components/devpack/DeveloperSales.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /te enviamos los precios|email you the pricing|emailed you the pricing|send you the pricing/i);
+});

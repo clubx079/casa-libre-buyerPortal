@@ -55,11 +55,11 @@ export default function DeveloperSales({ tiers = [] }) {
   ];
   const steps = [
     [T('Contanos de tu proyecto', 'Tell us about your project', 'Conte sobre seu projeto'), T('Completá el formulario: nombre, empresa, teléfono y correo.', 'Fill in the form: name, company, phone and email.', 'Preencha o formulário: nome, empresa, telefone e e-mail.')],
-    [T('Te enviamos los precios', 'We send you the pricing', 'Enviamos os preços'), T('Recibís los precios por correo y coordinamos una llamada corta.', 'You get the pricing by email and we set up a short call.', 'Você recebe os preços por e-mail e marcamos uma ligação rápida.')],
+    [T('Te contactamos', 'We contact you', 'Entramos em contato'), T('Nuestro equipo te cuenta los precios y coordinamos una llamada corta.', 'Our team goes over the pricing with you and we set up a short call.', 'Nossa equipe explica os preços e marcamos uma ligação rápida.')],
     [T('Publicás y recibís consultas', 'List and get enquiries', 'Anuncie e receba consultas'), T('Cargás el proyecto y sus unidades, y las consultas llegan a tu WhatsApp.', 'Add the project and its units, and enquiries arrive on your WhatsApp.', 'Cadastre o projeto e suas unidades, e as consultas chegam no seu WhatsApp.')],
   ];
   const faq = [
-    [T('¿Cuánto cuesta?', 'How much does it cost?', 'Quanto custa?'), T('Depende del plan y de cuántos proyectos querés publicar. Completá el formulario y te enviamos los precios por correo.', 'It depends on the plan and how many projects you want to list. Fill in the form and we will email you the pricing.', 'Depende do plano e de quantos projetos você quer anunciar. Preencha o formulário e enviamos os preços por e-mail.')],
+    [T('¿Cuánto cuesta?', 'How much does it cost?', 'Quanto custa?'), T('Depende del plan y de cuántos proyectos querés publicar. Completá el formulario y nuestro equipo te contacta con los precios.', 'It depends on the plan and how many projects you want to list. Fill in the form and our team will contact you with the pricing.', 'Depende do plano e de quantos projetos você quer anunciar. Preencha o formulário e nossa equipe entra em contato com os preços.')],
     [T('¿Quién recibe las consultas?', 'Who gets the enquiries?', 'Quem recebe as consultas?'), T('Tu equipo de ventas, por WhatsApp. Con más de un número, las consultas se reparten entre tus vendedores.', 'Your sales team, on WhatsApp. With more than one number, enquiries are shared among your sellers.', 'Sua equipe de vendas, pelo WhatsApp. Com mais de um número, as consultas são divididas entre seus vendedores.')],
     [T('¿Puedo cambiar de plan?', 'Can I change plans?', 'Posso mudar de plano?'), T('Sí. Podés pasar a un plan mayor cuando quieras; el cambio a uno menor se aplica al final del período.', 'Yes. You can move up whenever you like; moving down applies at the end of the period.', 'Sim. Você pode subir de plano quando quiser; a mudança para um menor vale no fim do período.')],
     [T('¿Sirve para otros países?', 'Does it work in other countries?', 'Funciona em outros países?'), T('Sí. Casa-Libre tiene sitios en varios países y podés publicar tu proyecto en más de uno.', 'Yes. Casa-Libre has sites in several countries and you can list your project in more than one.', 'Sim. A Casa-Libre tem sites em vários países e você pode anunciar seu projeto em mais de um.')],
@@ -96,7 +96,7 @@ export default function DeveloperSales({ tiers = [] }) {
       {/* tiers, no prices */}
       <section id="planes" className="px-5 md:px-11 py-10 max-w-[1100px] mx-auto">
         <h2 className="text-[clamp(24px,3.5vw,34px)] font-bold tracking-head mb-2 text-center">{T('Tres planes, uno para cada etapa', 'Three plans, one for every stage', 'Três planos, um para cada etapa')}</h2>
-        <p className="text-[15px] text-ink/55 text-center mb-7">{T('Consultá el precio con nuestro equipo: te lo enviamos por correo.', 'Ask our team for the price: we will email it to you.', 'Consulte o preço com nossa equipe: enviamos por e-mail.')}</p>
+        <p className="text-[15px] text-ink/55 text-center mb-7">{T('Consultá el precio con nuestro equipo: te contactamos.', 'Ask our team for the price: we will contact you.', 'Consulte o preço com nossa equipe: entramos em contato.')}</p>
         <div className="grid md:grid-cols-3 gap-4 items-stretch">
           {tiers.map((t) => {
             const star = t.code === 'destacado';
@@ -155,7 +155,7 @@ export default function DeveloperSales({ tiers = [] }) {
       <section className="px-5 md:px-11 py-14">
         <div className="max-w-[900px] mx-auto bg-ink text-paper rounded-section p-10 md:p-14 text-center">
           <h2 className="text-[clamp(26px,4vw,40px)] font-bold tracking-display leading-tight">{T('Pongamos tu proyecto frente a compradores', 'Let\'s put your project in front of buyers', 'Vamos colocar seu projeto na frente dos compradores')}</h2>
-          <p className="text-[16px] text-paper/70 mt-3 max-w-[520px] mx-auto">{T('Dejanos tus datos y te enviamos los precios hoy.', 'Leave your details and we will send you the pricing today.', 'Deixe seus dados e enviamos os preços hoje.')}</p>
+          <p className="text-[16px] text-paper/70 mt-3 max-w-[520px] mx-auto">{T('Dejanos tus datos y nuestro equipo te contacta hoy.', 'Leave your details and our team will contact you today.', 'Deixe seus dados e nossa equipe entra em contato hoje.')}</p>
           <button type="button" onClick={() => setOpen({ tier: null })} className="mt-7 px-7 py-3.5 bg-paper text-ink rounded-pill font-bold text-[15px]">{T('Consultar precios', 'Contact sales for pricing', 'Consultar preços')}</button>
         </div>
       </section>
@@ -219,12 +219,12 @@ function SalesForm({ lang, tier, tiers, onClose }) {
         </div>
         {state === 'done' ? (
           <>
-            <p className="mt-3 text-[15px] text-ink/70 leading-relaxed">{T('Te enviamos los precios a tu correo. Nuestro equipo te va a contactar para coordinar una llamada.', 'We have emailed you the pricing. Our team will contact you to set up a call.', 'Enviamos os preços para o seu e-mail. Nossa equipe vai entrar em contato para marcar uma ligação.')}</p>
+            <p className="mt-3 text-[15px] text-ink/70 leading-relaxed">{T('Recibimos tus datos. Nuestro equipo te va a contactar para contarte los precios y coordinar una llamada.', 'We have your details. Our team will contact you to go over the pricing and set up a call.', 'Recebemos seus dados. Nossa equipe vai entrar em contato para falar dos preços e marcar uma ligação.')}</p>
             <button type="button" onClick={onClose} className="mt-6 w-full px-5 py-3 rounded-pill bg-ink text-paper font-bold">{T('Cerrar', 'Close', 'Fechar')}</button>
           </>
         ) : (
           <form onSubmit={submit} noValidate className="mt-4 flex flex-col gap-3.5">
-            <p className="text-[14px] text-ink/60 -mt-1">{T('Dejanos tus datos y te enviamos los precios por correo.', 'Leave your details and we will email you the pricing.', 'Deixe seus dados e enviamos os preços por e-mail.')}</p>
+            <p className="text-[14px] text-ink/60 -mt-1">{T('Dejanos tus datos y nuestro equipo te contacta.', 'Leave your details and our team will contact you.', 'Deixe seus dados e nossa equipe entra em contato.')}</p>
             <div><label className="block text-[13px] font-semibold mb-1.5" htmlFor="ds-name">{T('Nombre y apellido', 'Full name', 'Nome e sobrenome')}</label>
               <input id="ds-name" ref={first} className={`${field} ${red('name')}`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" maxLength={90} /></div>
             <div><label className="block text-[13px] font-semibold mb-1.5" htmlFor="ds-company">{T('Empresa', 'Company', 'Empresa')}</label>
@@ -245,7 +245,7 @@ function SalesForm({ lang, tier, tiers, onClose }) {
             </div>
             {err && <p className="text-[13px] font-medium text-[#8a2c22]">{err}</p>}
             <button type="submit" disabled={state === 'sending'} className="mt-1 w-full px-5 py-3.5 rounded-pill bg-ink text-paper font-bold text-[15px] disabled:opacity-60">{state === 'sending' ? T('Enviando...', 'Sending...', 'Enviando...') : T('Recibir los precios', 'Get the pricing', 'Receber os preços')}</button>
-            <p className="text-[12px] text-ink/45 leading-relaxed">{T('Usamos tus datos solo para enviarte los precios y contactarte sobre tus proyectos.', 'We only use your details to send you the pricing and contact you about your projects.', 'Usamos seus dados apenas para enviar os preços e falar sobre seus projetos.')}</p>
+            <p className="text-[12px] text-ink/45 leading-relaxed">{T('Usamos tus datos solo para contactarte sobre tus proyectos.', 'We only use your details to contact you about your projects.', 'Usamos seus dados apenas para falar sobre seus projetos.')}</p>
           </form>
         )}
       </div>
