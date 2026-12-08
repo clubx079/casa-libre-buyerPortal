@@ -83,3 +83,17 @@ test('project price range: one currency keeps it, mixed currencies use US$', () 
   assert.deepEqual(priceRange([{ price: 700000000, currency: 'PYG' }, { price: 900000000, currency: 'PYG' }]), { price_from: 700000000, price_to: 900000000, currency: 'PYG' });
   assert.deepEqual(priceRange([{ price: 90000, currency: 'USD', price_usd: 90000 }, { price: 730000000, currency: 'PYG', price_usd: 100000 }]), { price_from: 90000, price_to: 100000, currency: 'USD' });
 });
+
+test('studios count (owner 2026-12-08): optional CSV column, read back and grouped', async () => {
+  const { unitView, groupUnits, withStudios } = await import('../lib/devpack/view.js');
+  assert.deepEqual(withStudios([{ id: 1, raw_data: { studios: 2, project_id: 'p' } }, { id: 2, raw_data: null }]), [{ id: 1, studios: 2 }, { id: 2, studios: 0 }]);
+  const old = parseUnitsCsv('tipo,dormitorios,baños,m2,precio,disponibilidad\nCasa,3,2,120,900000000,disponible');
+  assert.equal(old.rows[0].unit.studios, 0);
+  const csv = parseUnitsCsv('tipo,dormitorios,baños,estudios,m2,precio,disponibilidad\nCasa,3,2,1,120,900000000,disponible\nCasa,3,2,,120,900000000,disponible\nCasa,3,2,x,120,900000000,disponible');
+  assert.deepEqual(csv.rows.map((r) => r.unit.studios), [1, 0, NaN]);
+  assert.deepEqual(csv.rows[2].errors, ['estudios']);
+  const a = unitView({ id: 1, bedrooms: 2, bathrooms: 1, studios: 1, price: 5, covered_area: 50 });
+  const b = unitView({ id: 2, bedrooms: 2, bathrooms: 1, studios: null, price: 5, covered_area: 50 });
+  assert.equal(a.studios, 1); assert.equal(b.studios, 0);
+  assert.equal(groupUnits([a, b]).length, 2);
+});

@@ -261,7 +261,7 @@ export default function ProjectDetail({ project: p, others = [], nearby = [], ur
                           <span>{u.type} · {bedsLabel(lang, u.beds)}</span>
                           {u.count > 1 && <span className="inline-flex items-center rounded-pill bg-ink text-paper px-2 py-0.5 text-[11.5px] font-bold" title={tr(lang, `${u.count} unidades iguales`, `${u.count} identical units`, `${u.count} unidades iguais`)}>×{u.count}</span>}
                         </div>
-                        <div className="text-[12.5px] text-ink/55">{u.m2 ? `${u.m2} m² · ` : ''}{u.baths} {tr(lang, u.baths === 1 ? 'baño' : 'baños', u.baths === 1 ? 'bath' : 'baths', u.baths === 1 ? 'banheiro' : 'banheiros')}{u.labels.length ? ` · ${u.labels.join(', ')}` : ''}</div>
+                        <div className="text-[12.5px] text-ink/55">{u.m2 ? `${u.m2} m² · ` : ''}{u.baths} {tr(lang, u.baths === 1 ? 'baño' : 'baños', u.baths === 1 ? 'bath' : 'baths', u.baths === 1 ? 'banheiro' : 'banheiros')}{u.studios > 0 ? ` · ${u.studios} ${tr(lang, u.studios === 1 ? 'estudio' : 'estudios', u.studios === 1 ? 'studio' : 'studios', u.studios === 1 ? 'estúdio' : 'estúdios')}` : ''}{u.labels.length ? ` · ${u.labels.join(', ')}` : ''}</div>
                       </div>
                       <div className="text-[14.5px] font-bold whitespace-nowrap">{money(u.price, u.currency)}</div>
                       <div className={`text-[12px] font-semibold w-[84px] ${AV_TONE[u.availability] || ''}`}>{a ? tr(lang, a.es, a.en, a.pt) : ''}</div>
