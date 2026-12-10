@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from './support/fakePostgrest.mjs';
-import { iosBadges, sendPush, sendTokenPushes } from '../lib/push.js';
+import { iosBadges, sendPush, sendTokenPushes, cleanInterests } from '../lib/push.js';
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 const IOS = 'ExponentPushToken[iiiiiiiiiiiiiiiiiiii]';
@@ -21,8 +21,8 @@ function fakeExpo() {
 function store(lastSeen = new Date(Date.now() - 3600000).toISOString()) {
   const db = createStore(SCHEMA);
   db.tables.push_tokens = [
-    { id: 'p1', token: IOS, user_id: U1, platform: 'ios', enabled: true, last_seen_at: lastSeen },
-    { id: 'p2', token: AND, user_id: U1, platform: 'android', enabled: true, last_seen_at: lastSeen },
+    { id: 'p1', token: IOS, user_id: U1, platform: 'ios', enabled: true, last_seen_at: lastSeen, interests: { inbox: true } },
+    { id: 'p2', token: AND, user_id: U1, platform: 'android', enabled: true, last_seen_at: lastSeen, interests: { inbox: true } },
   ];
   const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
   db.tables.push_log = [
@@ -39,6 +39,21 @@ test('iPhone badge = sends since the app was last opened + this one; Android non
   const b = await iosBadges(db, db.tables.push_tokens);
   assert.equal(b.get(IOS), 3);
   assert.equal(b.has(AND), false);
+});
+
+test('an iPhone whose app has no Notifications page yet (no interests.inbox) gets no badge', async () => {
+  const db = store();
+  db.tables.push_tokens[0].interests = { places: [] };
+  assert.equal((await iosBadges(db, db.tables.push_tokens)).size, 0);
+  const { calls, fetchImpl } = fakeExpo();
+  await sendPush(db, { userIds: [U1], title: 'Hola', body: 'x' }, { fetchImpl });
+  assert.equal(calls[0].some((m) => 'badge' in m), false);
+});
+
+test('cleanInterests keeps the inbox flag only when the app sends it', () => {
+  assert.equal(cleanInterests({ places: [], inbox: true }).inbox, true);
+  assert.equal('inbox' in cleanInterests({ places: [] }), false);
+  assert.equal('inbox' in cleanInterests({ inbox: 'yes' }), false);
 });
 
 test('badge capped at 99, and off with PUSH_BADGE=off', async () => {
